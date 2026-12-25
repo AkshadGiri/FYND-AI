@@ -1,0 +1,48 @@
+from __future__ import annotations
+
+from fastapi import APIRouter, Depends, Query
+from fastapi.responses import StreamingResponse
+from sqlalchemy import func, select
+from sqlalchemy.orm import selectinload
+
+from app.api.deps import get_container
+from app.core.exceptions import NotFound
+from app.database.models import Conversation
+from app.database.schemas import ChatRequest, ChatResponse, ConversationOut, Page
+from app.services import chat_service
+from app.services.container import Container
+
+router = APIRouter(prefix="/api/chat", tags=["chat"])
+
+
+@router.post("/query", response_model=ChatResponse)
+def query(req: ChatRequest, c: Container = Depends(get_container)):
+    return chat_service.answer(c, req)
+
+
+@router.post("/stream", response_class=StreamingResponse)
+def stream(req: ChatRequest, c: Container = Depends(get_container)):
+    return StreamingResponse(
+        chat_service.stream(c, req),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
+
+
+@router.get("/history", response_model=Page[ConversationOut])
+def history(
+    conversation_id: str | None = None,
+    limit: int = Query(20, ge=1, le=100),
+    offset: int = Query(0, ge=0),
+    c: Container = Depends(get_container),
+):
+    with c.db.session() as s:
+        q = select(Conversation).options(selectinload(Conversation.messages))
+        if conversation_id:
+            conv = s.scalar(q.where(Conversation.id == conversation_id))
+            if conv is None:
+                raise NotFound("Conversation not found")
+            return Page(items=[ConversationOut.model_validate(conv)], total=1, limit=1, offset=0)
+        total = s.scalar(select(func.count(Conversation.id))) or 0
+        convs = s.scalars(q.order_by(Conversation.created_at.desc()).limit(limit).offset(offset)).all()
+        return Page(items=[ConversationOut.model_validate(x) for x in convs], total=total, limit=limit, offset=offset)

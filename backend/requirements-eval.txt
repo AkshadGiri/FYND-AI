@@ -1,0 +1,3 @@
+# LLM-judged evaluation (optional at runtime; skipped with a reason if absent)
+ragas==0.4.4
+langchain-openai==1.8.9

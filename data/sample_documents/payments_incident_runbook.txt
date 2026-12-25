@@ -1,0 +1,25 @@
+LEDGERLY PAYMENTS PLATFORM - INCIDENT RESPONSE RUNBOOK (fictional sample document)
+
+Section 1. Severity levels
+
+SEV1 means customer payments are failing or funds may be misrouted for more than 5 percent of transactions. A SEV1 must be acknowledged by the on-call engineer within 5 minutes and escalated to the incident commander within 15 minutes. SEV2 means degraded performance or a failure affecting a single payment method, and must be acknowledged within 15 minutes. SEV3 covers internal tooling problems with no customer impact and is handled during business hours.
+
+Section 2. Error code reference
+
+Error PAY-4012 indicates that the card issuer declined the authorization because of a currency mismatch between the merchant account and the card. It is not retryable. Engineers should verify the merchant settlement currency in the merchant configuration service.
+
+Error PAY-5031 indicates that the upstream acquirer gateway timed out after 30 seconds. It is retryable with an idempotency key. If PAY-5031 exceeds 2 percent of authorizations over ten minutes, declare a SEV2 and switch traffic to the secondary acquirer using the gateway failover flag GW_FAILOVER_SECONDARY.
+
+Error LEDG-7700 indicates a double-entry imbalance detected by the nightly ledger reconciliation job. LEDG-7700 is always a SEV1 because it may indicate misrouted funds. Freeze settlement batches immediately and page the finance on-call.
+
+Section 3. Idempotency
+
+Every payment creation request must carry an Idempotency-Key header. The platform stores idempotency keys for 24 hours. A repeated request with the same key and identical body returns the original response; a repeated key with a different body is rejected with HTTP 422.
+
+Section 4. Communication
+
+During a SEV1, the incident commander posts a status update in the incident channel every 30 minutes and updates the public status page within 20 minutes of declaration. The communications lead drafts customer emails, which require approval from the incident commander before sending.
+
+Section 5. Post-incident review
+
+A blameless post-incident review is mandatory for every SEV1 and SEV2. The review document must be published within 5 business days and must include a timeline, contributing factors, and action items with named owners and due dates.

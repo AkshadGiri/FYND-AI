@@ -1,0 +1,64 @@
+name: fynd-rag
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: fynd
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-fynd}
+      POSTGRES_DB: fynd
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U fynd -d fynd"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    ports:
+      - "127.0.0.1:5433:5432"
+
+  qdrant:
+    image: qdrant/qdrant:v1.20.0
+    volumes:
+      - qdrant_data:/qdrant/storage
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c ':> /dev/tcp/127.0.0.1/6333' || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    ports:
+      - "127.0.0.1:6333:6333"
+
+  backend:
+    build: ./backend
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DATABASE_URL: postgresql+psycopg://fynd:${POSTGRES_PASSWORD:-fynd}@postgres:5432/fynd
+      QDRANT_URL: http://qdrant:6333
+      UPLOAD_DIR: /data/uploads
+      SAMPLE_DOCUMENTS_DIR: /data/sample_documents
+      EVALUATION_DATASET_PATH: /data/evaluation_dataset/dataset.json
+      CORS_ORIGINS: '["http://localhost:8080","http://localhost:5173"]'
+    volumes:
+      - uploads:/data/uploads
+      - ./data/sample_documents:/data/sample_documents:ro
+      - ./data/evaluation_dataset:/data/evaluation_dataset:ro
+    depends_on:
+      postgres: { condition: service_healthy }
+      qdrant: { condition: service_healthy }
+    ports:
+      - "127.0.0.1:8000:8000"
+
+  frontend:
+    build: ./frontend
+    depends_on:
+      backend: { condition: service_healthy }
+    ports:
+      - "127.0.0.1:8080:80"
+
+volumes:
+  pgdata:
+  qdrant_data:
+  uploads:

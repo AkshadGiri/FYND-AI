@@ -1,0 +1,195 @@
+{
+  "name": "fynd-rag-core",
+  "version": "1.0.0",
+  "description": "Hand-written questions over data/sample_documents. A chunk is relevant to a question iff it contains at least one of the question's relevant_passages (case- and whitespace-insensitive exact match). Relevance is therefore fixed by the dataset, never by a model.",
+  "documents": [
+    "database_indexing_guide.md",
+    "http_caching_handbook.md",
+    "kubernetes_troubleshooting.md",
+    "api_rate_limiting.md",
+    "payments_incident_runbook.txt",
+    "vector_search_primer.md"
+  ],
+  "questions": [
+    {
+      "id": "q01",
+      "query_type": "direct_factual",
+      "question": "What exit code does a container have when it is OOMKilled?",
+      "ground_truth": "An OOMKilled container exits with exit code 137, which is 128 plus signal 9 (SIGKILL).",
+      "expected_relevant_documents": ["kubernetes_troubleshooting.md"],
+      "relevant_passages": ["exits with exit code 137"],
+      "reference_contexts": ["The container exits with exit code 137, which is 128 plus signal 9 (SIGKILL)."]
+    },
+    {
+      "id": "q02",
+      "query_type": "direct_factual",
+      "question": "How long are idempotency keys stored by the payments platform?",
+      "ground_truth": "The platform stores idempotency keys for 24 hours.",
+      "expected_relevant_documents": ["payments_incident_runbook.txt"],
+      "relevant_passages": ["stores idempotency keys for 24 hours"],
+      "reference_contexts": ["The platform stores idempotency keys for 24 hours."]
+    },
+    {
+      "id": "q03",
+      "query_type": "exact_keyword",
+      "question": "PAY-4012",
+      "ground_truth": "PAY-4012 indicates that the card issuer declined the authorization because of a currency mismatch between the merchant account and the card; it is not retryable.",
+      "expected_relevant_documents": ["payments_incident_runbook.txt"],
+      "relevant_passages": ["Error PAY-4012 indicates"],
+      "reference_contexts": ["Error PAY-4012 indicates that the card issuer declined the authorization because of a currency mismatch between the merchant account and the card. It is not retryable."]
+    },
+    {
+      "id": "q04",
+      "query_type": "exact_keyword",
+      "question": "When should GW_FAILOVER_SECONDARY be used?",
+      "ground_truth": "If PAY-5031 gateway timeouts exceed 2 percent of authorizations over ten minutes, a SEV2 is declared and traffic is switched to the secondary acquirer using the GW_FAILOVER_SECONDARY flag.",
+      "expected_relevant_documents": ["payments_incident_runbook.txt"],
+      "relevant_passages": ["gateway failover flag GW_FAILOVER_SECONDARY"],
+      "reference_contexts": ["If PAY-5031 exceeds 2 percent of authorizations over ten minutes, declare a SEV2 and switch traffic to the secondary acquirer using the gateway failover flag GW_FAILOVER_SECONDARY."]
+    },
+    {
+      "id": "q05",
+      "query_type": "exact_keyword",
+      "question": "What does idx_scan in pg_stat_user_indexes tell me?",
+      "ground_truth": "pg_stat_user_indexes exposes index usage counts; an idx_scan value of zero over a long period indicates an index that is never read and could be dropped.",
+      "expected_relevant_documents": ["database_indexing_guide.md"],
+      "relevant_passages": ["`idx_scan` value of zero"],
+      "reference_contexts": ["PostgreSQL exposes index usage counts in the pg_stat_user_indexes view, where an idx_scan value of zero over a long period indicates an index that is never read."]
+    },
+    {
+      "id": "q06",
+      "query_type": "semantic",
+      "question": "How can a cache keep answering users quickly while it fetches a newer copy of a page in the background?",
+      "ground_truth": "The stale-while-revalidate directive lets a cache serve a stale response immediately while revalidating it in the background.",
+      "expected_relevant_documents": ["http_caching_handbook.md"],
+      "relevant_passages": ["directive allows a cache to serve a stale response immediately while it revalidates in the background"],
+      "reference_contexts": ["The stale-while-revalidate directive allows a cache to serve a stale response immediately while it revalidates in the background."]
+    },
+    {
+      "id": "q07",
+      "query_type": "semantic",
+      "question": "Why might adding many indexes make my inserts slower?",
+      "ground_truth": "Each index adds storage overhead and every INSERT, UPDATE and DELETE must also modify every affected index, so more indexes increase write cost.",
+      "expected_relevant_documents": ["database_indexing_guide.md"],
+      "relevant_passages": ["must also modify every affected index"],
+      "reference_contexts": ["Every index introduces storage overhead and increases the cost of write operations, because each INSERT, UPDATE and DELETE must also modify every affected index."]
+    },
+    {
+      "id": "q08",
+      "query_type": "semantic",
+      "question": "How can an algorithm allow short bursts of traffic but still enforce an average request rate?",
+      "ground_truth": "The token bucket algorithm refills tokens at a constant rate up to a maximum capacity; because the bucket can fill to capacity it allows short bursts while enforcing a long-term average rate.",
+      "expected_relevant_documents": ["api_rate_limiting.md"],
+      "relevant_passages": ["allows short bursts while enforcing a long-term average rate"],
+      "reference_contexts": ["Because the bucket can fill up to its capacity, the token bucket allows short bursts while enforcing a long-term average rate."]
+    },
+    {
+      "id": "q09",
+      "query_type": "technical_terminology",
+      "question": "What is the difference between a liveness probe and a readiness probe?",
+      "ground_truth": "A failing liveness probe causes the kubelet to restart the container, while a failing readiness probe removes the pod from Service endpoints without restarting it.",
+      "expected_relevant_documents": ["kubernetes_troubleshooting.md"],
+      "relevant_passages": ["A liveness probe decides whether a container should be restarted", "A readiness probe decides whether a pod should receive traffic"],
+      "reference_contexts": ["A liveness probe decides whether a container should be restarted.", "A readiness probe decides whether a pod should receive traffic; a failing readiness probe removes the pod from Service endpoints without restarting it."]
+    },
+    {
+      "id": "q10",
+      "query_type": "technical_terminology",
+      "question": "What does the no-cache directive actually do?",
+      "ground_truth": "no-cache does not prevent storage; it requires the cache to revalidate the response with the origin before every reuse.",
+      "expected_relevant_documents": ["http_caching_handbook.md"],
+      "relevant_passages": ["it requires the cache to revalidate the response with the origin before every reuse"],
+      "reference_contexts": ["The no-cache directive does not prevent storage, it requires the cache to revalidate the response with the origin before every reuse."]
+    },
+    {
+      "id": "q11",
+      "query_type": "technical_terminology",
+      "question": "What is HNSW and which parameters tune it?",
+      "ground_truth": "HNSW (Hierarchical Navigable Small World) is an ANN index built as a multi-layer proximity graph; m controls links per node and ef_search controls candidates explored at query time.",
+      "expected_relevant_documents": ["vector_search_primer.md"],
+      "relevant_passages": ["Hierarchical Navigable Small World", "controls how many candidates are explored at query time"],
+      "reference_contexts": ["HNSW, short for Hierarchical Navigable Small World, builds a multi-layer proximity graph.", "The parameter m controls how many links each node keeps, and ef_search controls how many candidates are explored at query time."]
+    },
+    {
+      "id": "q12",
+      "query_type": "multi_document",
+      "question": "Which HTTP status code and header should an API use to tell clients to slow down, and how does that relate to caching headers like Retry-After or Cache-Control?",
+      "ground_truth": "A rate-limited API should return 429 Too Many Requests with a Retry-After header giving the seconds to wait. Caching freshness is controlled separately with the Cache-Control header, e.g. max-age.",
+      "expected_relevant_documents": ["api_rate_limiting.md", "http_caching_handbook.md"],
+      "relevant_passages": ["429 Too Many Requests", "is the primary mechanism for controlling caching behaviour"],
+      "reference_contexts": ["When a client exceeds its limit, the API should respond with HTTP status 429 Too Many Requests and a Retry-After header.", "The Cache-Control response header is the primary mechanism for controlling caching behaviour."]
+    },
+    {
+      "id": "q13",
+      "query_type": "multi_document",
+      "question": "Why does keyword search complement dense embeddings for queries containing error codes such as LEDG-7700?",
+      "ground_truth": "Dense retrieval struggles with exact identifiers like error codes, while BM25 weights rare tokens highly through inverse document frequency. LEDG-7700 is a ledger double-entry imbalance error that is always a SEV1.",
+      "expected_relevant_documents": ["vector_search_primer.md", "payments_incident_runbook.txt"],
+      "relevant_passages": ["Dense retrieval struggles with exact identifiers", "Error LEDG-7700 indicates"],
+      "reference_contexts": ["Dense retrieval struggles with exact identifiers that the embedding model has never seen, such as error codes.", "Error LEDG-7700 indicates a double-entry imbalance detected by the nightly ledger reconciliation job."]
+    },
+    {
+      "id": "q14",
+      "query_type": "multi_chunk",
+      "question": "List the SEV1 obligations: acknowledgement time, escalation time, status update cadence and status page deadline.",
+      "ground_truth": "A SEV1 must be acknowledged within 5 minutes and escalated to the incident commander within 15 minutes; status updates are posted every 30 minutes and the public status page is updated within 20 minutes of declaration.",
+      "expected_relevant_documents": ["payments_incident_runbook.txt"],
+      "relevant_passages": ["escalated to the incident commander within 15 minutes", "posts a status update in the incident channel every 30 minutes"],
+      "reference_contexts": ["A SEV1 must be acknowledged by the on-call engineer within 5 minutes and escalated to the incident commander within 15 minutes.", "During a SEV1, the incident commander posts a status update in the incident channel every 30 minutes and updates the public status page within 20 minutes of declaration."]
+    },
+    {
+      "id": "q15",
+      "query_type": "multi_chunk",
+      "question": "How do I diagnose a pod in CrashLoopBackOff, and what are its common causes?",
+      "ground_truth": "Run kubectl logs <pod> --previous and kubectl describe pod <pod>. Common causes include a missing environment variable or config file, a failing database connection at startup, an incorrect container command, and a liveness probe killing a slow-starting app.",
+      "expected_relevant_documents": ["kubernetes_troubleshooting.md"],
+      "relevant_passages": ["to read the output of the container instance that crashed", "Common causes include a missing environment variable"],
+      "reference_contexts": ["To diagnose it, run kubectl logs <pod> --previous to read the output of the container instance that crashed.", "Common causes include a missing environment variable or config file, a failing database connection at startup, an incorrect container command, and a liveness probe that kills a slow-starting application."]
+    },
+    {
+      "id": "q16",
+      "query_type": "multi_chunk",
+      "question": "How does Reciprocal Rank Fusion merge result lists and why does it not need score normalization?",
+      "ground_truth": "RRF gives each document the sum of 1/(k + rank) across lists, with k commonly 60; since only rank positions are used it needs no normalization between cosine and BM25 scores.",
+      "expected_relevant_documents": ["vector_search_primer.md"],
+      "relevant_passages": ["Reciprocal Rank Fusion merges rankings using only rank positions", "RRF needs no score normalization"],
+      "reference_contexts": ["Reciprocal Rank Fusion merges rankings using only rank positions: each document receives the sum of 1 divided by (k plus its rank) across lists, with k commonly set to 60.", "Because only ranks are used, RRF needs no score normalization between the incompatible cosine and BM25 scales."]
+    },
+    {
+      "id": "q17",
+      "query_type": "ambiguous",
+      "question": "What happens when the limit is exceeded?",
+      "ground_truth": "Ambiguous: for API rate limits the server returns 429 Too Many Requests with Retry-After; for Kubernetes memory limits the container is OOMKilled (exit code 137), and CPU above the limit is throttled.",
+      "expected_relevant_documents": ["api_rate_limiting.md", "kubernetes_troubleshooting.md"],
+      "relevant_passages": ["429 Too Many Requests", "When a container exceeds its memory limit", "CPU above the limit is throttled"],
+      "reference_contexts": ["When a client exceeds its limit, the API should respond with HTTP status 429 Too Many Requests.", "When a container exceeds its memory limit, the Linux kernel out-of-memory killer terminates it.", "CPU above the limit is throttled, while memory above the limit triggers an OOM kill."]
+    },
+    {
+      "id": "q18",
+      "query_type": "ambiguous",
+      "question": "How do I make it faster?",
+      "ground_truth": "Ambiguous and under-specified; the corpus discusses speeding up queries with indexes, caching responses, and ANN search, so an answer should ask for clarification or cover the options with citations.",
+      "expected_relevant_documents": ["database_indexing_guide.md", "http_caching_handbook.md", "vector_search_primer.md"],
+      "relevant_passages": ["Database indexing improves query performance", "trade a small amount of recall for large speedups"],
+      "reference_contexts": ["Database indexing improves query performance by reducing the amount of data that needs to be examined.", "Approximate nearest neighbour indexes trade a small amount of recall for large speedups."]
+    },
+    {
+      "id": "q19",
+      "query_type": "insufficient_evidence",
+      "question": "What is the refund policy for international wire transfers?",
+      "ground_truth": "The documents do not contain this information.",
+      "expected_relevant_documents": [],
+      "relevant_passages": [],
+      "reference_contexts": []
+    },
+    {
+      "id": "q20",
+      "query_type": "insufficient_evidence",
+      "question": "Which Kubernetes version introduced sidecar containers as a stable feature?",
+      "ground_truth": "The documents do not contain this information.",
+      "expected_relevant_documents": [],
+      "relevant_passages": [],
+      "reference_contexts": []
+    }
+  ]
+}

@@ -1,0 +1,237 @@
+# FYND RAG
+
+**Find the Evidence. Trust the Answer.**
+
+FYND RAG is a document research assistant. You upload documents and ask questions. It retrieves passages with four interchangeable strategies (dense vector search, BM25, Reciprocal Rank Fusion and cross-encoder reranking). It then generates an answer in which every factual paragraph carries an inline citation, and checks each citation separately: is it real, and does the cited passage actually support the claim? Retrieval quality is measured against a fixed evaluation dataset. RAGAS also runs when an evaluator LLM is configured.
+
+---
+
+## The problem it solves
+
+A basic "chat with your PDF" app has three failure modes:
+
+1. **Wrong passages.** Dense embeddings miss exact identifiers such as error codes, flags and SKUs. Keyword search misses paraphrases.
+2. **Hallucinated or decorative citations.** The model cites `[2]`, but passage 2 never says that.
+3. **No measurement.** There is no evidence that one retrieval setup is better than another.
+
+FYND RAG handles each one: hybrid retrieval plus reranking for (1), an independent citation validator with controlled regeneration for (2), and a reproducible benchmark with persisted history for (3).
+
+## Features
+
+- **Ingestion:** PDF, DOCX, TXT and Markdown. Uploads are validated by extension, MIME type and content sniffing, and checked for duplicates by SHA-256. Text is cleaned and split into sentence-aware chunks (800 tokens, 120 overlap by default) that never cross a page boundary, so each citation resolves to exactly one page. Processing runs in the background, and an interrupted ingestion is picked up again after a restart.
+- **Four retrieval modes:** `vector`, `bm25`, `hybrid` (RRF) and `hybrid_rerank` (RRF + cross-encoder). All parameters come from environment variables or per-request overrides.
+- **Retrieval inspector:** shows the vector, BM25, RRF and cross-encoder results with their scores and original ranks, plus the exact context sent to the LLM.
+- **Strict inline citations:** the backend assigns citation numbers, and the LLM never invents source metadata.
+- **Citation validation:** a deterministic check for missing or invalid IDs, a lexical + semantic support score for each sentence, and an optional LLM entailment veto. A failed answer gets one regeneration with feedback. If it fails again, only verified paragraphs are kept and a warning is shown.
+- **Insufficient evidence:** if nothing is retrieved, or the top cross-encoder score is below a threshold, the LLM is not called at all.
+- **Evaluation:** Precision@K, Recall@K, Hit Rate@K, MRR and NDCG@K are implemented from scratch for every strategy. RAGAS adds Context Precision, Context Recall, Faithfulness and Answer Relevancy. Generation is also scored on abstention accuracy and citation coverage. Every run is persisted, comparable, and exportable to CSV or JSON.
+- **Observability:** structured JSON logs with request IDs, per-stage latency, Prometheus metrics at `/api/metrics`, and liveness and readiness probes.
+- **Works without paid services:** local embeddings and reranker. Without an LLM key, the chat runs in a clearly labelled *extractive* mode that quotes the cited passages word for word.
+
+## Architecture
+
+```
+                ┌──────────────────────────── React + TS + Tailwind (nginx) ───────────────────────────┐
+                │ Dashboard · Research Chat (SSE) · Retrieval Inspector · Documents · Evaluation        │
+                └──────────────────────────────────────────┬───────────────────────────────────────────┘
+                                                           │ /api
+┌──────────────────────────────────────────── FastAPI ─────┴────────────────────────────────────────────┐
+│  api/routes ──► services (chat_service, container wiring)                                              │
+│                                                                                                        │
+│  ingestion/            retrieval/                      generation/                 evaluation/          │
+│  parser ─► chunker ─►  vector_search ─┐                prompt_templates            dataset (relevance)  │
+│  pipeline (3 stores)   bm25_search ───┼─► fusion (RRF) llm_provider (OpenAI-compat) retrieval_metrics    │
+│                        reranker ◄─────┘   │            answer_generator            ragas_evaluator      │
+│                        hybrid_retriever ◄─┘            citation_validator          runner · comparison  │
+└───────┬───────────────────────┬──────────────────────────────┬─────────────────────────────────────────┘
+        │                       │                              │
+   PostgreSQL               Qdrant                    In-memory BM25 index
+ (documents, chunks,   (vectors + payload,         (derived; rebuilt from PostgreSQL
+  conversations, eval)   cosine, doc filter)          chunks at startup)
+```
+
+PostgreSQL is the source of truth for chunk text. Qdrant holds the vectors. The BM25 index is derived state that is rebuilt at startup. Deletion removes index entries first and the database row second, so a failure can never leave chunks that are still searchable but unmanaged. A failed ingestion rolls back its partial index writes.
+
+## How each retrieval component contributes
+
+| Stage | What it does | Why it is there |
+|---|---|---|
+| **Vector search** | Embeds the query with `all-MiniLM-L6-v2` (384-d, normalised) and runs a cosine top-K search in Qdrant, with an optional `document_id` filter. | Finds paraphrases and synonyms ("lowering memory usage" ↔ "reducing RAM"). |
+| **BM25** | Scores chunks with Okapi BM25 (k1=1.5, b=0.75) using Lucene's non-negative IDF `log(1 + (N−n+0.5)/(n+0.5))`. The tokenizer keeps identifiers such as `GW_FAILOVER_SECONDARY`, `PAY-4012`, `HTTP/2` and `v1.2.3` intact and also emits their parts. | Rare exact tokens get a very high IDF weight, which is where dense models are weakest. The stock rank-bm25 IDF goes *negative* for terms found in more than half of the chunks, which breaks small corpora; a unit test covers this. |
+| **Reciprocal Rank Fusion** | `RRF(d) = Σᵢ 1 / (k + rankᵢ(d))` with k = 60. Deduplicates chunks and keeps each chunk's vector rank and score, BM25 rank and score, and which retriever(s) returned it. | Cosine and BM25 scores sit on incompatible scales, so adding them is meaningless. RRF combines ranks only. |
+| **Cross-encoder rerank** | `cross-encoder/ms-marco-MiniLM-L-6-v2` scores each (query, passage) pair jointly over the top 20 fused candidates and keeps the top 5. | Much more precise than bi-encoders, but too slow for the whole corpus, so it runs on a small candidate set. Its score also drives the insufficient-evidence check. |
+
+## Citation validation
+
+For every paragraph (each list item counts as its own unit):
+
+1. **Reference validity (deterministic).** Parses `[n]`, `[n, m]` and `[n][m]`. Any ID that is not one of the passages retrieved for this question → `invalid_citation`. A factual paragraph with no citation → `missing_citation`. Headings, list lead-ins ("Key points:") and explicit statements of a gap → `non_factual`.
+2. **Semantic support.** A valid ID is *not* automatically supported. Each sentence is scored against the passages it cites; a sentence with no citation of its own inherits the next citation in its paragraph:
+   - `lexical = |content_terms(sentence) ∩ terms(passage)| / |content_terms(sentence)|`
+   - `semantic = cosine(embed(sentence), embed(passage))`
+   - `support = max over cited passages of mean(lexical, semantic)`. The paragraph score is the weakest sentence's score.
+   - ≥ 0.35 → `supported`; 0.20–0.35 → `weakly_supported`; < 0.20 → `unsupported`.
+3. **Optional LLM entailment** (`CITATION_LLM_ENTAILMENT=true`): the model answers SUPPORTED or NOT_SUPPORTED for each paragraph and can veto it.
+4. **Answer status:** `verified`, `partially_verified`, `failed` or `insufficient_evidence`, plus citation coverage and supported ratio.
+5. **Controlled regeneration:** on failure, the validator's feedback is sent back to the model once. If the second draft also fails, the user sees only the verified paragraphs (or the insufficient-evidence message) with a warning. A failed draft is never shown as verified.
+
+**Prompt-injection defence.** Retrieved passages are wrapped in `<evidence>` tags with escaped attributes, and any embedded `</evidence>` tag is neutralised. The system prompt tells the model to treat passages as untrusted data and never as instructions.
+
+## Evaluation methodology
+
+**Dataset** (`data/evaluation_dataset/dataset.json`): 20 hand-written questions over 6 sample documents in `data/sample_documents`. The questions cover 8 query types: direct factual, semantic, exact keyword, technical terminology, multi-document, multi-chunk, ambiguous and insufficient evidence. Each question has a `ground_truth`, `expected_relevant_documents`, `relevant_passages` and `reference_contexts`.
+
+**Relevance comes from the dataset, not from a model.** A chunk is relevant to a question if and only if it contains one of the question's `relevant_passages` (case- and whitespace-insensitive). A test guarantees that every passage lands inside some chunk at the evaluation chunking, so a passage can never be lost silently at a chunk boundary.
+
+**Isolated corpus.** The benchmark indexes the sample documents into its own in-memory Qdrant collection and BM25 index (chunk size 220, overlap 40, so each document yields several chunks). Your uploads never affect benchmark numbers, and runs are reproducible.
+
+**Formulas** (binary relevance, K = 5 by default):
+
+```
+Precision@K = |relevant ∩ retrieved@K| / |retrieved@K|
+Recall@K    = |relevant ∩ retrieved@K| / |relevant|
+HitRate@K   = 1 if relevant ∩ retrieved@K ≠ ∅ else 0
+MRR         = 1 / rank of first relevant result (0 if none)
+NDCG@K      = DCG@K / IDCG@K,  DCG = Σ rel_i / log2(i + 1)
+```
+
+Edge cases: an empty retrieval scores 0. For questions with *no* relevant items (the insufficient-evidence questions), the retrieval metrics are undefined (`None`) and left out of the averages. Those questions are scored on **abstention accuracy** instead.
+
+**RAGAS** (`ragas` 0.4): `LLMContextPrecisionWithReference`, `LLMContextRecall`, `Faithfulness` and `ResponseRelevancy`, computed for the answerable questions. The evaluator LLM is set with `EVALUATOR_*` (falling back to `LLM_*`). Without credentials, RAGAS is reported as **skipped, with the reason**, and retrieval metrics still run. No value is ever estimated.
+
+## Benchmark results
+
+These numbers come from actually running `python -m app.cli evaluate` in the Docker stack (run `b7613a75`, 2026-12-25). Setup: `all-MiniLM-L6-v2` embeddings, the `ms-marco-MiniLM-L-6-v2` reranker, CPU only, K = 5, an evaluation corpus of 6 documents split into 20 chunks, and 20 questions (18 answerable). Re-run the command to reproduce them; results are also stored in PostgreSQL and shown on the Evaluation page.
+
+| Strategy | Precision@5 | Recall@5 | Hit Rate@5 | MRR | NDCG@5 | Avg retrieval latency |
+|---|---|---|---|---|---|---|
+| Vector | 0.278 | 0.907 | 1.000 | 0.935 | 0.874 | 24 ms |
+| BM25 | 0.411 | 0.903 | 0.944 | 0.889 | 0.866 | 0.3 ms |
+| Hybrid RRF | 0.300 | 0.949 | 1.000 | 0.935 | 0.910 | 25 ms |
+| **Hybrid RRF + Rerank** | 0.311 | **0.968** | **1.000** | **0.944** | **0.941** | 1,710 ms |
+
+**How to read this table:**
+
+- **Ranking.** Hybrid + Rerank has the best recall, MRR and NDCG on this dataset. RRF alone improves recall and NDCG over either retriever on its own.
+- **BM25 precision.** BM25's higher Precision@5 partly comes from the denominator. BM25 returns only chunks with a positive score, so for narrow keyword queries it often returns fewer than 5. The dense strategies always return 5.
+- **Precision ceiling.** Most questions have only 1–2 relevant chunks, so Precision@5 is capped at roughly 0.2–0.4 for every strategy. Recall, MRR and NDCG are the more informative columns here.
+- **BM25 misses.** BM25 is the only strategy with a miss (Hit Rate < 1): a paraphrased semantic question with no shared keywords.
+- **Reranking cost.** The cross-encoder costs about 1.2–1.7 s per query on CPU. That is the price of the extra precision; a GPU or a smaller candidate set reduces it.
+- **Sample size.** With 18 answerable questions, a single question moves a metric by about 0.05, so treat small differences as noise.
+
+**Generation (same run, hybrid + rerank, extractive mode because no LLM key was configured):**
+
+| Metric | Value |
+|---|---|
+| Answers fully verified | 0.90 |
+| Citation coverage of factual paragraphs | 1.00 |
+| Failed validation | 0.00 |
+| Answer rate on answerable questions | 0.94 (q18, the ambiguous "How do I make it faster?", was refused) |
+| Abstention accuracy on unanswerable questions | **0.50** |
+
+The abstention miss is worth understanding. q20 ("Which Kubernetes version introduced sidecar containers?") is on-topic for the Kubernetes document, so the cross-encoder evidence check let it through. The extractive answer then quoted real, correctly cited Kubernetes sentences that do not answer the question. The citation validator passed it, because it verifies that each claim is *supported by its citation*, not that the answer *addresses the question*. An LLM generator would usually refuse here, and the RAGAS Answer Relevancy metric is designed to catch exactly this.
+
+**RAGAS:** *skipped* in this run (no evaluator key). Set `LLM_API_KEY` (or `EVALUATOR_API_KEY`) and re-run to measure Context Precision, Context Recall, Faithfulness and Answer Relevancy. No RAGAS numbers are reported here because none were measured.
+
+## Quick start (Docker)
+
+```bash
+cp .env.example .env            # optional: add LLM_API_KEY for LLM answers and RAGAS
+docker compose up -d --build    # postgres, qdrant, backend (models baked into the image), frontend
+docker compose exec backend python -m app.cli seed        # index the sample documents
+docker compose exec backend python -m app.cli evaluate    # run the benchmark and print the table
+```
+
+- App: http://localhost:8080
+- API docs (Swagger): http://localhost:8000/docs
+- Readiness: http://localhost:8000/api/health/ready
+- Prometheus: http://localhost:8000/api/metrics
+
+Database migrations (`alembic upgrade head`) run automatically when the backend container starts.
+
+### Local development
+
+```bash
+# backend (Python 3.12+)
+cd backend
+python -m venv .venv && .venv/bin/pip install torch --index-url https://download.pytorch.org/whl/cpu
+.venv/bin/pip install -r requirements-dev.txt
+docker compose up -d postgres qdrant        # from repo root
+DATABASE_URL=postgresql+psycopg://fynd:fynd@localhost:5433/fynd alembic upgrade head
+DATABASE_URL=postgresql+psycopg://fynd:fynd@localhost:5433/fynd uvicorn app.main:app --reload
+
+# frontend
+cd frontend && npm install && npm run dev   # http://localhost:5173, proxies /api to :8000
+```
+
+### Tests
+
+```bash
+cd backend && pytest        # 79 tests: ingestion, retrieval, RRF, reranking, citations, metrics, API, persistence
+cd frontend && npm test     # citation rendering, metric formatting
+```
+
+The backend tests replace external dependencies with deterministic stand-ins: SQLite for PostgreSQL, embedded in-memory Qdrant (the real Qdrant query engine), a hashing embedder, a lexical reranker, a scripted LLM, and an `httpx.MockTransport` for the OpenAI-compatible client. Integration tests drive the full HTTP flow: upload → background ingestion → inspect → chat (blocking and SSE) → history → evaluation run → export → delete.
+
+## Configuration
+
+Every setting is an environment variable; see [.env.example](.env.example). The most important ones:
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `LLM_API_BASE` / `LLM_API_KEY` / `LLM_MODEL` | OpenAI / empty / `gpt-4o-mini` | Any OpenAI-compatible endpoint (OpenAI, OpenRouter, Groq, vLLM, Ollama…). Empty key → extractive mode. |
+| `EVALUATOR_API_KEY` / `EVALUATOR_MODEL` | falls back to `LLM_*` | RAGAS judge, kept separate from the generator. |
+| `EMBEDDING_PROVIDER` / `EMBEDDING_MODEL` | `sentence-transformers` / `all-MiniLM-L6-v2` | `openai` uses any `/v1/embeddings` endpoint. |
+| `CHUNK_SIZE` / `CHUNK_OVERLAP` | 800 / 120 | Live-index chunking (tokens). |
+| `VECTOR_TOP_K` / `BM25_TOP_K` / `RRF_K` / `RERANK_CANDIDATES` / `FINAL_TOP_K` | 10 / 10 / 60 / 20 / 5 | Retrieval parameters (also overridable per request). |
+| `RERANKER_MODEL` / `MIN_RERANK_SCORE` | ms-marco-MiniLM-L-6-v2 / −6.0 | Reranker and the insufficient-evidence threshold. |
+| `CITATION_SUPPORT_THRESHOLD` / `CITATION_WEAK_THRESHOLD` | 0.35 / 0.20 | Support-score cut-offs. |
+| `MAX_UPLOAD_MB` / `RATE_LIMIT_PER_MINUTE` | 25 / 120 | Upload size and per-client rate limits. |
+
+API credentials are only ever read on the server; the frontend never sees them.
+
+## API
+
+| Method | Path | Description |
+|---|---|---|
+| POST | `/api/documents/upload` | Multipart upload → 202, ingestion runs in the background (409 on duplicate) |
+| GET | `/api/documents` | Paginated list (`limit`, `offset`, `status`) |
+| GET | `/api/documents/{id}` | Metadata and all chunks |
+| DELETE | `/api/documents/{id}` | Removes the document from PostgreSQL, Qdrant, BM25 and disk |
+| POST | `/api/documents/{id}/reindex` | Re-parse and re-index (idempotent) |
+| POST | `/api/chat/query` | Answer + citations + validation + timings + full retrieval trace |
+| POST | `/api/chat/stream` | SSE: `meta`, `retrieval`, `sources`, `token`*, `validating`, `final` \| `error` |
+| GET | `/api/chat/history` | Conversations with messages (`conversation_id` for one) |
+| POST | `/api/retrieval/search` | Final ranked chunks for a mode |
+| POST | `/api/retrieval/inspect` | Every pipeline stage |
+| POST | `/api/evaluation/run` | Start a benchmark (strategies, K, generation on/off, chunking) |
+| GET | `/api/evaluation/runs` · `/runs/{id}` · `/runs/{id}/export?format=csv\|json` | History, details, export |
+| GET | `/api/evaluation/compare?run_ids=a,b` | Metric deltas between runs |
+| GET | `/api/evaluation/dataset` | The evaluation dataset |
+| GET | `/api/health` · `/api/health/ready` · `/api/metrics` · `/api/stats` | Liveness, readiness, Prometheus, dashboard summary |
+
+Errors share one shape, `{"error": {"code", "message", "details?"}, "request_id"}`, and every response carries an `X-Request-ID` header.
+
+## Security and reliability
+
+Uploads are checked by extension, MIME type and magic bytes (and the DOCX zip structure), with UTF-8 enforced for text files. Files are stored under server-generated names, so uploaded filenames never become filesystem paths. Uploaded content is parsed, never executed. Other measures: a per-client rate limit (429 + `Retry-After`), restricted CORS, transactional sessions with rollback, provider timeouts that surface as 502 rather than crashes, a backend container that runs as a non-root user, and services bound to 127.0.0.1 in Compose.
+
+## Design
+
+The interface is dark-first, built from charcoal surfaces with a single violet accent. Chart series use a fixed colour per strategy (Vector, BM25, Hybrid, Hybrid + Rerank), so a strategy keeps its colour when others are filtered out. The palette was checked with a colour-vision-deficiency validator against the `#16161a` chart surface: all checks pass, and the worst adjacent pair still has a ΔE of 11 under protanopia. Metrics that were not measured show "—" with the reason, never a number.
+
+## Limitations
+
+- **Small benchmark.** 20 questions over 6 documents is a sanity benchmark, not a statistically strong one: a single question moves a metric by about 0.05.
+- **Support is not relevance.** The validator checks that cited passages back each claim, not that the answer addresses the question (see the q20 result above). Answer relevance is measured by RAGAS when it is configured.
+- **CPU reranking latency.** The cross-encoder dominates query latency on CPU (about 1.2–1.7 s at 800-token chunks).
+- **Heuristic support scoring.** The lexical/semantic score can accept a paraphrase that subtly contradicts its source; enable LLM entailment for stricter checks.
+- **Single-node in-memory pieces.** BM25 and the rate limiter live in process memory, so running several API replicas would need Redis or OpenSearch.
+- **No OCR.** Scanned PDFs are rejected with a clear message.
+- **Approximate token counts.** Chunk token counts use a word/punctuation regex, not the embedding model's tokenizer.
+- **TruLens** is not integrated (RAGAS is the evaluation framework).
+- **Stateless questions.** Each question is retrieved and answered on its own. Conversation history is stored and displayed but not used as context, so follow-up questions should be self-contained.
+
+## Future improvements
+
+Query rewriting and multi-query retrieval for ambiguous questions; a learned fusion weight alongside RRF; claim-level NLI models for citation support; OCR via Tesseract; Redis-backed BM25 and rate limiting for horizontal scaling; auth and per-tenant document filtering; larger, human-annotated evaluation sets with confidence intervals.

@@ -1,0 +1,26 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --background: 240 8% 7%;
+  --card: 240 7% 10%;
+  --muted: 240 6% 14%;
+  --muted-foreground: 240 5% 62%;
+  --foreground: 240 10% 94%;
+  --border: 240 6% 18%;
+  --primary: 247 96% 68%;
+  --primary-foreground: 0 0% 100%;
+  --accent: 247 60% 20%;
+  /* chart series — validated (dark, surface #16161a): see README "Design" */
+  --series-1: #338ced;
+  --series-2: #e76624;
+  --series-3: #00a888;
+  --series-4: #d28e05;
+}
+html, body, #root { height: 100%; }
+body { @apply bg-background text-foreground antialiased; font-feature-settings: "cv11", "ss01"; }
+::selection { background: hsl(var(--primary) / 0.35); }
+.scrollbar-thin::-webkit-scrollbar { width: 8px; height: 8px; }
+.scrollbar-thin::-webkit-scrollbar-thumb { background: hsl(var(--border)); border-radius: 8px; }
+mark.cite { @apply bg-transparent text-primary font-medium; }
