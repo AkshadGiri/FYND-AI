@@ -1,0 +1,27 @@
+# Free-tier image (Render free: 512 MB RAM, no persistent disk).
+# ONNX Runtime instead of PyTorch, vectors held in memory and rebuilt from PostgreSQL at startup.
+# Build from the repository root:  docker build -f backend/Dockerfile.render .
+FROM python:3.12-slim
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 \
+    FASTEMBED_CACHE_PATH=/models OMP_NUM_THREADS=1 MALLOC_ARENA_MAX=2
+WORKDIR /app
+
+COPY backend/requirements-core.txt backend/requirements-deploy.txt ./
+RUN pip install -r requirements-deploy.txt
+
+COPY backend/ ./
+# Bake the int8 models into the image so cold starts never download them.
+RUN python -c "from fastembed import TextEmbedding; from fastembed.rerank.cross_encoder import TextCrossEncoder; \
+from app.retrieval.onnx_models import register, EMBEDDER_INT8, RERANKER_INT8; register(); \
+TextEmbedding(EMBEDDER_INT8); TextCrossEncoder(RERANKER_INT8)"
+# Sample corpus + evaluation dataset (used by the admin-only benchmark)
+COPY data/ /app/data/
+RUN useradd --create-home --uid 1000 fynd && mkdir -p /tmp/uploads && chown -R fynd /app /models /tmp/uploads
+USER fynd
+
+ENV ENVIRONMENT=production EMBEDDING_PROVIDER=fastembed RERANKER_PROVIDER=fastembed ONNX_INT8=true \
+    QDRANT_LOCATION=:memory: QDRANT_URL= HF_HUB_OFFLINE=1 \
+    EMBEDDING_BATCH_SIZE=4 RERANKER_BATCH_SIZE=2 UPLOAD_DIR=/tmp/uploads SAMPLE_DOCUMENTS_DIR=/app/data/sample_documents \
+    EVALUATION_DATASET_PATH=/app/data/evaluation_dataset/dataset.json
+EXPOSE 8000
+CMD ["sh", "-c", "alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000} --workers 1 --proxy-headers --forwarded-allow-ips '*'"]

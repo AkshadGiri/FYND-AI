@@ -97,7 +97,8 @@ class BM25Index:
             self._bm25 = LuceneBM25(corpus, k1=self.k1, b=self.b) if corpus else None
             self._dirty = False
 
-    def search(self, query: str, top_k: int, document_ids: list[str] | None = None) -> list[ScoredChunk]:
+    def search(self, query: str, top_k: int, document_ids: list[str] | None = None,
+               owner_id: str | None = None) -> list[ScoredChunk]:
         q = tokenize(query)
         with self._lock:
             self._ensure()
@@ -109,6 +110,7 @@ class BM25Index:
                 (float(s), cid)
                 for s, cid in zip(scores, self._order)
                 if s > 0 and (allowed is None or self._chunks[cid].document_id in allowed)
+                and (owner_id is None or self._chunks[cid].metadata.get("owner_id") == owner_id)
             ]
             cands.sort(key=lambda x: (-x[0], x[1]))
             return [

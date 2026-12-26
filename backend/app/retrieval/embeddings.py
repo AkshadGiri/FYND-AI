@@ -58,6 +58,43 @@ class SentenceTransformerEmbedder:
         return self.embed_documents([text])[0]
 
 
+class FastEmbedEmbedder:
+    """Same MiniLM checkpoints via ONNX Runtime (fastembed): ~5x less memory than PyTorch, no GPU stack."""
+
+    def __init__(self, model_name: str, batch_size: int = 8) -> None:
+        self.model_name = model_name
+        self.batch_size = batch_size
+        self._model = None
+        self._lock = threading.Lock()
+        self._run_lock = threading.Lock()
+
+    def _load(self):
+        with self._lock:
+            if self._model is None:
+                from fastembed import TextEmbedding
+
+                self._model = TextEmbedding(model_name=self.model_name, threads=1)
+        return self._model
+
+    @property
+    def dimension(self) -> int:
+        return len(self.embed_query("dimension probe"))
+
+    def embed_documents(self, texts: list[str]) -> list[list[float]]:
+        if not texts:
+            return []
+        out = []
+        model = self._load()
+        with self._run_lock:  # one inference at a time: concurrent batches multiply peak RAM on small hosts
+            for v in model.embed(texts, batch_size=self.batch_size):
+                norm = math.sqrt(float((v * v).sum())) or 1.0
+                out.append((v / norm).tolist())
+        return out
+
+    def embed_query(self, text: str) -> list[float]:
+        return self.embed_documents([text])[0]
+
+
 class OpenAICompatibleEmbedder:
     def __init__(self, model_name: str, api_base: str, api_key: str, timeout: float = 30.0) -> None:
         self.model_name = model_name
@@ -121,4 +158,9 @@ def build_embedder(settings) -> Embedder:
         return OpenAICompatibleEmbedder(
             settings.embedding_model, settings.embedding_api_base or settings.llm_api_base, key.get_secret_value()
         )
+    if settings.embedding_provider == "fastembed":
+        from app.retrieval.onnx_models import int8_name
+
+        name = int8_name(settings.embedding_model) if settings.onnx_int8 else settings.embedding_model
+        return FastEmbedEmbedder(name, settings.embedding_batch_size)
     return SentenceTransformerEmbedder(settings.embedding_model, settings.embedding_batch_size)

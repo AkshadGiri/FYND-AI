@@ -59,23 +59,22 @@ class IngestionService:
         self._last_sync = float("-inf")
 
     # ------------------------------------------------------------------ register
-    def register(self, upload: ValidatedUpload) -> Document:
+    def register(self, upload: ValidatedUpload, owner_id: str | None = None) -> Document:
         digest = file_sha256(upload.data)
         with self.db.session() as s:
-            existing = s.scalar(select(Document).where(Document.file_hash == digest))
+            # duplicates are checked per owner only, so the check never reveals another user's files
+            existing = s.scalar(select(Document).where(Document.file_hash == digest, Document.owner_id == owner_id))
             if existing:
                 raise Conflict(
                     f"Duplicate document: identical content already uploaded as '{existing.filename}'",
                     details={"document_id": existing.id},
                 )
-            doc = Document(filename=upload.filename, file_type=upload.file_type, file_hash=digest,
-                           file_size=len(upload.data), ingestion_status="pending")
+            # original bytes live in the database (hosts like Render's free tier wipe local disk on restart);
+            # user-supplied filenames are never used as filesystem paths
+            doc = Document(owner_id=owner_id, filename=upload.filename, file_type=upload.file_type, file_hash=digest,
+                           file_size=len(upload.data), file_data=upload.data, ingestion_status="pending")
             s.add(doc)
             s.flush()
-            # stored under a server-generated name: user filenames never touch the filesystem path
-            path = self.upload_dir / f"{doc.id}.{upload.file_type}"
-            path.write_bytes(upload.data)
-            doc.storage_path = str(path)
         return doc
 
     # ------------------------------------------------------------------ process
@@ -86,16 +85,19 @@ class IngestionService:
             if doc is None:
                 return
             doc.ingestion_status, doc.ingestion_error = "processing", None
-            filename, file_type, path = doc.filename, doc.file_type, doc.storage_path
+            filename, file_type, path, owner_id = doc.filename, doc.file_type, doc.storage_path, doc.owner_id
+            data = doc.file_data
         try:
-            data = Path(path).read_bytes()
+            if data is None:  # documents uploaded before file bytes were stored in the database
+                data = Path(path).read_bytes()
             with timer.stage("parse"):
                 parsed = parse_document(data, file_type)
             with timer.stage("chunk"):
                 pieces = chunk_document(parsed, self.chunking)
             records = [
                 ChunkRecord(chunk_uuid(document_id, p.chunk_index), document_id, filename, p.content,
-                            p.chunk_index, p.page_number, {**p.metadata, "token_count": p.token_count})
+                            p.chunk_index, p.page_number,
+                            {**p.metadata, "token_count": p.token_count, "owner_id": owner_id})
                 for p in pieces
             ]
             with timer.stage("embed_documents"):
@@ -135,8 +137,8 @@ class IngestionService:
                     doc.ingestion_status = "failed"
                     doc.ingestion_error = getattr(exc, "message", None) or str(exc)
 
-    def ingest_sync(self, upload: ValidatedUpload) -> str:
-        doc = self.register(upload)
+    def ingest_sync(self, upload: ValidatedUpload, owner_id: str | None = None) -> str:
+        doc = self.register(upload, owner_id)
         self.process(doc.id)
         return doc.id
 
@@ -200,6 +202,25 @@ class IngestionService:
             self.rebuild_bm25()
             return True
         return False
+
+    def rebuild_vectors(self, batch_size: int = 64) -> int:
+        """Re-embed every indexed chunk into the vector store.
+
+        Used when Qdrant runs embedded in memory (free hosting without a vector DB):
+        PostgreSQL holds the chunk text, so vectors are derived state, like BM25.
+        """
+        with self.db.session() as s:
+            rows = s.execute(
+                select(DocumentChunk, Document.filename)
+                .join(Document, Document.id == DocumentChunk.document_id)
+                .where(Document.ingestion_status == "indexed")
+                .order_by(DocumentChunk.document_id, DocumentChunk.chunk_index)
+            ).all()
+            records = [to_record(c, name) for c, name in rows]
+        for i in range(0, len(records), batch_size):
+            batch = records[i : i + batch_size]
+            self.store.upsert(batch, self.embedder.embed_documents([r.content for r in batch]))
+        return len(records)
 
     def recover_interrupted(self) -> list[str]:
         """Documents left 'processing'/'pending' by a crash are re-queued."""

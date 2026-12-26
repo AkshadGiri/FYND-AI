@@ -46,6 +46,17 @@ export default function Dashboard() {
             hint={s && !s.llm_configured ? "Extractive mode (no LLM key)" : undefined} />
         </div>
 
+        {s && !s.is_admin && (
+          <Card className="p-5 text-sm">
+            <div className="font-medium">Your private research workspace</div>
+            <p className="mt-1 text-muted-foreground">
+              <Link className="text-primary hover:underline" to="/documents">Upload documents</Link>, then ask questions in{" "}
+              <Link className="text-primary hover:underline" to="/chat">Research Chat</Link>. Every answer cites the passages it came from, and the{" "}
+              <Link className="text-primary hover:underline" to="/inspector">Retrieval Inspector</Link> shows how each strategy ranked them.
+            </p>
+          </Card>
+        )}
+        {s?.is_admin && <>
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <Tile label={`Precision@${k} · ${best ? STRATEGY_LABEL[ev?.retrieval?.hybrid_rerank ? "hybrid_rerank" : "hybrid"] : ""}`} value={fmt(best?.[`precision@${k}`] as number)} />
           <Tile label={`Recall@${k}`} value={fmt(best?.[`recall@${k}`] as number)} />
@@ -83,6 +94,7 @@ export default function Dashboard() {
             </CardContent>
           </Card>
         </div>
+        </>}
       </div>
     </div>
   );

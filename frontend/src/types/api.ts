@@ -79,5 +79,18 @@ export interface Stats {
   avg_retrieval_latency_ms: number | null; avg_generation_latency_ms: number | null;
   validation_statuses: Record<string, number>; stage_latency_ms: Record<string, number>;
   latest_evaluation: { id: string; created_at: string; metrics: RunMetrics; configuration: Record<string, unknown> } | null;
-  config: Record<string, unknown>; llm_configured: boolean;
+  config: Record<string, unknown>; llm_configured: boolean; is_admin: boolean;
+}
+
+export interface User {
+  id: string; email: string; name: string | null; role: "user" | "admin"; is_active: boolean;
+  created_at: string; last_login_at: string | null;
+}
+export interface AuthResult { token: string; user: User }
+export interface AdminUser extends User { documents: number; conversations: number; questions: number; last_activity_at: string | null }
+export interface AdminStats {
+  users: number; active_users: number; documents: number; chunks: number; conversations: number; questions: number;
+  avg_retrieval_latency_ms: number | null; avg_generation_latency_ms: number | null;
+  validation_statuses: Record<string, number>; stage_latency_ms: Record<string, number>;
+  latest_evaluation: Stats["latest_evaluation"]; llm_configured: boolean;
 }

@@ -12,7 +12,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from app.api.routes import chat, documents, evaluation, health, retrieval
+from app.api.routes import admin, auth, chat, documents, evaluation, health, retrieval
 from app.core.config import Settings, get_settings
 from app.core.exceptions import FyndError
 from app.core.logging import configure_logging, get_logger, request_id_var
@@ -24,6 +24,12 @@ log = get_logger("fynd")
 
 
 def _startup(c: Container) -> None:
+    from app.services.auth_service import ensure_admin
+
+    ensure_admin(c)
+    if c.settings.vectors_in_memory:
+        # embedded in-memory Qdrant (free hosting): vectors are derived from PostgreSQL chunks
+        log.info("vectors rebuilt from database", extra={"chunks": c.ingestion.rebuild_vectors()})
     n = c.ingestion.rebuild_bm25()
     log.info("bm25 index rebuilt from database", extra={"chunks": n})
     pending = c.ingestion.recover_interrupted()
@@ -52,10 +58,11 @@ def create_app(container: Container | None = None, settings: Settings | None = N
     )
     app.state.container = container
     limiter = RateLimiter(settings.rate_limit_per_minute)
+    auth_limiter = RateLimiter(settings.auth_rate_limit_per_minute)  # brute-force protection for sign-in/sign-up
 
     app.add_middleware(
         CORSMiddleware, allow_origins=settings.cors_origins, allow_credentials=False,
-        allow_methods=["GET", "POST", "DELETE"], allow_headers=["Content-Type", "X-Request-ID"],
+        allow_methods=["GET", "POST", "PATCH", "DELETE"], allow_headers=["Authorization", "Content-Type", "X-Request-ID"],
         expose_headers=["X-Request-ID", "Content-Disposition"],
     )
 
@@ -69,7 +76,9 @@ def create_app(container: Container | None = None, settings: Settings | None = N
             limited = request.url.path.startswith("/api/") and not request.url.path.startswith("/api/health") \
                 and request.url.path != "/api/metrics"
             client = request.client.host if request.client else "unknown"
-            if settings.rate_limit_enabled and limited and not limiter.allow(client):
+            is_auth = request.url.path in ("/api/auth/login", "/api/auth/signup") and request.method == "POST"
+            if settings.rate_limit_enabled and ((limited and not limiter.allow(client))
+                                                or (is_auth and not auth_limiter.allow(client))):
                 response = JSONResponse({"error": {"code": "rate_limited", "message": "Too many requests"}},
                                         status_code=429, headers={"Retry-After": "60"})
             else:
@@ -99,7 +108,7 @@ def create_app(container: Container | None = None, settings: Settings | None = N
         return JSONResponse({"error": {"code": "invalid_request", "message": "Request validation failed",
                                        "details": jsonable_errors(exc)}}, status_code=422)
 
-    for r in (documents.router, chat.router, retrieval.router, evaluation.router, health.router):
+    for r in (auth.router, admin.router, documents.router, chat.router, retrieval.router, evaluation.router, health.router):
         app.include_router(r)
     return app
 

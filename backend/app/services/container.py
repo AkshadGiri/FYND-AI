@@ -16,7 +16,7 @@ from app.ingestion.pipeline import IngestionService
 from app.retrieval.bm25_search import BM25Index
 from app.retrieval.embeddings import Embedder, build_embedder
 from app.retrieval.hybrid_retriever import HybridRetriever, RetrievalParams
-from app.retrieval.reranker import CrossEncoderReranker, Reranker
+from app.retrieval.reranker import Reranker, build_reranker
 from app.retrieval.vector_search import VectorSearcher
 from app.vectorstore.qdrant_client import QdrantVectorStore
 
@@ -47,10 +47,10 @@ def build_container(
     use_default_reranker: bool = True,
     use_default_llm: bool = True,
 ) -> Container:
-    db = db or Database(settings.database_url)
+    db = db or Database(settings.database_url, settings.db_pool_size, settings.db_max_overflow)
     embedder = embedder or build_embedder(settings)
-    if reranker is None and use_default_reranker and settings.reranker_enabled:
-        reranker = CrossEncoderReranker(settings.reranker_model)
+    if reranker is None and use_default_reranker:
+        reranker = build_reranker(settings)
     store = store or QdrantVectorStore.from_settings(settings, embedder.dimension)
     bm25 = BM25Index()
     retriever = HybridRetriever(VectorSearcher(embedder, store), bm25, reranker, RetrievalParams.from_settings(settings))

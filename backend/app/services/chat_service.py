@@ -6,6 +6,7 @@ import json
 import time
 from typing import Iterator
 
+from app.core.auth import Principal
 from app.core.exceptions import NotFound
 from app.core.logging import get_logger
 from app.database.models import Conversation, Message
@@ -17,7 +18,7 @@ from app.services.container import Container
 log = get_logger(__name__)
 
 
-def run_retrieval(c: Container, req) -> RetrievalTrace:
+def run_retrieval(c: Container, req, user: Principal) -> RetrievalTrace:
     c.ingestion.sync_bm25_if_stale()
     mode = RetrievalMode(req.mode or c.settings.default_retrieval_mode)
     if mode == RetrievalMode.HYBRID_RERANK and c.reranker is None:
@@ -26,16 +27,18 @@ def run_retrieval(c: Container, req) -> RetrievalTrace:
         vector_top_k=req.vector_top_k, bm25_top_k=req.bm25_top_k, rrf_k=req.rrf_k,
         rerank_candidates=req.rerank_candidates, final_top_k=req.final_top_k,
     )
-    return c.retriever.retrieve(req.query, mode, params, req.document_ids or None)
+    # retrieval is always scoped to the caller's own documents (admins included)
+    return c.retriever.retrieve(req.query, mode, params, req.document_ids or None, owner_id=user.id)
 
 
-def _ensure_conversation(c: Container, conversation_id: str | None, question: str) -> str:
+def _ensure_conversation(c: Container, conversation_id: str | None, question: str, user: Principal) -> str:
     with c.db.session() as s:
         if conversation_id:
-            if s.get(Conversation, conversation_id) is None:
+            conv = s.get(Conversation, conversation_id)
+            if conv is None or conv.owner_id != user.id:
                 raise NotFound("Conversation not found")
             return conversation_id
-        conv = Conversation(title=question[:120])
+        conv = Conversation(title=question[:120], owner_id=user.id)
         s.add(conv)
         s.flush()
         return conv.id
@@ -63,10 +66,10 @@ def _timings(trace: RetrievalTrace, res: AnswerResult, started: float) -> dict:
             "total": round((time.perf_counter() - started) * 1000, 2)}
 
 
-def answer(c: Container, req: ChatRequest) -> dict:
+def answer(c: Container, req: ChatRequest, user: Principal) -> dict:
     started = time.perf_counter()
-    conv_id = _ensure_conversation(c, req.conversation_id, req.query)
-    trace = run_retrieval(c, req)
+    conv_id = _ensure_conversation(c, req.conversation_id, req.query, user)
+    trace = run_retrieval(c, req, user)
     res = c.generator.generate(req.query, trace)
     timings = _timings(trace, res, started)
     msg_id = _persist(c, conv_id, req.query, trace, res, timings)
@@ -83,13 +86,13 @@ def _sse(event: str, data) -> str:
     return f"event: {event}\ndata: {json.dumps(data, default=str)}\n\n"
 
 
-def stream(c: Container, req: ChatRequest) -> Iterator[str]:
+def stream(c: Container, req: ChatRequest, user: Principal) -> Iterator[str]:
     """Server-sent events: meta, retrieval, sources, token*, validating, final | error."""
     started = time.perf_counter()
     try:
-        conv_id = _ensure_conversation(c, req.conversation_id, req.query)
+        conv_id = _ensure_conversation(c, req.conversation_id, req.query, user)
         yield _sse("meta", {"conversation_id": conv_id})
-        trace = run_retrieval(c, req)
+        trace = run_retrieval(c, req, user)
         yield _sse("retrieval", trace.to_dict())
         for kind, payload in c.generator.stream(req.query, trace):
             if kind == "final":

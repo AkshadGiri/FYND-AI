@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import threading
 import uuid
 import warnings
+from contextlib import nullcontext
 
 from qdrant_client import QdrantClient, models
 
@@ -19,9 +21,20 @@ def point_id(chunk_id: str) -> str:
         return str(uuid.uuid5(uuid.NAMESPACE_URL, chunk_id))
 
 
+def _is_embedded(client: QdrantClient) -> bool:
+    try:
+        from qdrant_client.local.qdrant_local import QdrantLocal
+    except ImportError:  # pragma: no cover
+        return False
+    return isinstance(getattr(client, "_client", None), QdrantLocal)
+
+
 class QdrantVectorStore:
     def __init__(self, client: QdrantClient, collection: str, dimension: int) -> None:
         self.client = client
+        # Embedded (in-memory / on-disk) Qdrant is plain Python with no locking: concurrent ingestion
+        # threads corrupt its point masks. Serialise every call there; a Qdrant server handles its own concurrency.
+        self._lock = threading.RLock() if _is_embedded(client) else nullcontext()
         self.collection = collection
         self.dimension = dimension
         self.ensure_collection()
@@ -44,6 +57,7 @@ class QdrantVectorStore:
             with warnings.catch_warnings():  # embedded mode ignores payload indexes; server mode uses it
                 warnings.simplefilter("ignore", UserWarning)
                 self.client.create_payload_index(self.collection, "document_id", models.PayloadSchemaType.KEYWORD)
+                self.client.create_payload_index(self.collection, "metadata.owner_id", models.PayloadSchemaType.KEYWORD)
 
     def upsert(self, chunks: list[ChunkRecord], vectors: list[list[float]]) -> None:
         if not chunks:
@@ -64,29 +78,37 @@ class QdrantVectorStore:
             )
             for c, v in zip(chunks, vectors, strict=True)
         ]
-        for i in range(0, len(points), 256):
-            self.client.upsert(self.collection, points=points[i : i + 256], wait=True)
+        with self._lock:
+            for i in range(0, len(points), 256):
+                self.client.upsert(self.collection, points=points[i : i + 256], wait=True)
 
     def delete_document(self, document_id: str) -> None:
-        self.client.delete(
-            self.collection,
-            points_selector=models.FilterSelector(
-                filter=models.Filter(must=[models.FieldCondition(key="document_id", match=models.MatchValue(value=document_id))])
-            ),
-            wait=True,
-        )
+        with self._lock:
+            self.client.delete(
+                self.collection,
+                points_selector=models.FilterSelector(
+                    filter=models.Filter(must=[models.FieldCondition(key="document_id", match=models.MatchValue(value=document_id))])
+                ),
+                wait=True,
+            )
 
     def count(self, document_id: str | None = None) -> int:
         flt = None
         if document_id:
             flt = models.Filter(must=[models.FieldCondition(key="document_id", match=models.MatchValue(value=document_id))])
-        return self.client.count(self.collection, count_filter=flt, exact=True).count
+        with self._lock:
+            return self.client.count(self.collection, count_filter=flt, exact=True).count
 
-    def search(self, vector: list[float], top_k: int, document_ids: list[str] | None = None) -> list[ScoredChunk]:
-        flt = None
+    def search(self, vector: list[float], top_k: int, document_ids: list[str] | None = None,
+               owner_id: str | None = None) -> list[ScoredChunk]:
+        must = []
         if document_ids:
-            flt = models.Filter(must=[models.FieldCondition(key="document_id", match=models.MatchAny(any=document_ids))])
-        res = self.client.query_points(self.collection, query=vector, limit=top_k, query_filter=flt, with_payload=True)
+            must.append(models.FieldCondition(key="document_id", match=models.MatchAny(any=document_ids)))
+        if owner_id:
+            must.append(models.FieldCondition(key="metadata.owner_id", match=models.MatchValue(value=owner_id)))
+        flt = models.Filter(must=must) if must else None
+        with self._lock:
+            res = self.client.query_points(self.collection, query=vector, limit=top_k, query_filter=flt, with_payload=True)
         out = []
         for rank, p in enumerate(res.points, start=1):
             pl = p.payload or {}
@@ -109,5 +131,6 @@ class QdrantVectorStore:
         return out
 
     def ping(self) -> bool:
-        self.client.get_collections()
+        with self._lock:
+            self.client.get_collections()
         return True

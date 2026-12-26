@@ -176,3 +176,43 @@ def test_bm25_resyncs_when_another_process_wrote_chunks(container):
     assert container.ingestion.sync_bm25_if_stale(min_interval_s=0) is True
     assert container.bm25.document_chunk_count(doc_id) > 0
     assert container.ingestion.sync_bm25_if_stale(min_interval_s=0) is False  # already in sync
+
+
+def test_vectors_rebuild_from_database_after_restart(container):
+    """Free hosting keeps Qdrant in memory: a restart loses vectors, PostgreSQL restores them."""
+    from qdrant_client import QdrantClient
+
+    from app.vectorstore.qdrant_client import QdrantVectorStore
+
+    doc_id = container.ingestion.ingest_sync(_upload())
+    expected = container.store.count(doc_id)
+    fresh = QdrantVectorStore(QdrantClient(location=":memory:"), "fynd_chunks", container.embedder.dimension)
+    container.ingestion.store = fresh
+    assert fresh.count() == 0
+    assert container.ingestion.rebuild_vectors(batch_size=3) == expected
+    assert fresh.count(doc_id) == expected
+    hit = fresh.search(container.embedder.embed_query("ERR_7 subsystem 7 failed"), 1)[0]
+    assert hit.chunk.document_id == doc_id and hit.chunk.metadata.get("owner_id") is None
+
+
+def test_embedded_qdrant_survives_concurrent_writers():
+    """Background ingestion runs in threads; embedded Qdrant must not corrupt under concurrent delete+upsert."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    from qdrant_client import QdrantClient
+
+    from app.retrieval.types import ChunkRecord
+    from app.vectorstore.qdrant_client import QdrantVectorStore
+
+    store = QdrantVectorStore(QdrantClient(location=":memory:"), "race", 4)
+
+    def ingest(doc: int) -> None:
+        for _ in range(15):
+            store.delete_document(f"doc-{doc}")
+            chunks = [ChunkRecord(chunk_id=f"{doc}-{i}", document_id=f"doc-{doc}", document_name="d", content="x",
+                                  chunk_index=i, page_number=None, metadata={}) for i in range(5)]
+            store.upsert(chunks, [[1.0, float(doc), float(i), 0.5] for i in range(5)])
+
+    with ThreadPoolExecutor(8) as pool:
+        list(pool.map(ingest, range(8)))
+    assert store.count() == 40

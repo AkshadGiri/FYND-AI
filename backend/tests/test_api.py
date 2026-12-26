@@ -9,7 +9,7 @@ import pytest
 
 from app.generation.llm_provider import OpenAICompatibleLLM
 from app.core.exceptions import ProviderError
-from tests.conftest import make_pdf
+from tests.conftest import ADMIN_EMAIL, ADMIN_PASSWORD, login, make_pdf
 
 DOC = ("# Ops Guide\n\nError PAY-4012 indicates an issuer currency mismatch and is not retryable. "
        "Engineers should verify the merchant settlement currency.\n\n"
@@ -23,7 +23,7 @@ def upload(client, name="ops.md", body=DOC, mime="text/markdown"):
 def test_health_and_readiness(client):
     assert client.get("/api/health").json() == {"status": "ok"}
     r = client.get("/api/health/ready")
-    assert r.status_code == 200 and r.json()["checks"]["database"] == "ok" and r.json()["checks"]["qdrant"] == "ok"
+    assert r.status_code == 200 and r.json()["checks"]["database"] == "ok" and r.json()["checks"]["vector_store"] == "ok"
     assert r.headers["X-Request-ID"]
 
 
@@ -138,8 +138,9 @@ def test_rate_limiting(container):
 
     from app.main import create_app
 
-    container.settings.rate_limit_per_minute = 2
+    container.settings.rate_limit_per_minute = 3
     with TestClient(create_app(container)) as c:
+        login(c, ADMIN_EMAIL, ADMIN_PASSWORD)  # sign-in counts toward the general limit too (1 of 3)
         codes = [c.get("/api/documents").status_code for _ in range(3)]
         assert codes == [200, 200, 429]
         assert c.get("/api/health").status_code == 200  # health is never limited

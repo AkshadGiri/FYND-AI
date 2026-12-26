@@ -1,16 +1,38 @@
 import type {
   ChatFinal, ConversationOut, DocumentDetail, DocumentOut, EvaluationRun, EvaluationRunDetail,
-  Mode, Page, RetrievalTrace, Stats, Citation,
+  Mode, Page, RetrievalTrace, Stats, Citation, AuthResult, User, AdminUser, AdminStats,
 } from "@/types/api";
 
-const BASE = (import.meta.env.VITE_API_URL as string | undefined) ?? "";
+const BASE = ((import.meta.env.VITE_API_URL as string | undefined) ?? "").replace(/\/$/, "");
+const TOKEN_KEY = "fynd_token";
+
+export const tokenStore = {
+  get: () => localStorage.getItem(TOKEN_KEY),
+  set: (t: string) => localStorage.setItem(TOKEN_KEY, t),
+  clear: () => localStorage.removeItem(TOKEN_KEY),
+};
+/** Fired when the server rejects our token (expired, revoked, account disabled). */
+export const SESSION_EXPIRED = "fynd:session-expired";
+
+function authHeaders(): Record<string, string> {
+  const t = tokenStore.get();
+  return t ? { Authorization: `Bearer ${t}` } : {};
+}
+
+function onUnauthorized(path: string) {
+  if (!path.startsWith("/api/auth/login") && !path.startsWith("/api/auth/signup") && tokenStore.get()) {
+    tokenStore.clear();
+    window.dispatchEvent(new Event(SESSION_EXPIRED));
+  }
+}
 
 export class ApiError extends Error {
   constructor(message: string, public status: number, public details?: unknown) { super(message); }
 }
 
 async function req<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(BASE + path, { ...init, headers: { ...(init?.body instanceof FormData ? {} : { "Content-Type": "application/json" }), ...init?.headers } });
+  const res = await fetch(BASE + path, { ...init, headers: { ...(init?.body instanceof FormData ? {} : { "Content-Type": "application/json" }), ...authHeaders(), ...init?.headers } });
+  if (res.status === 401) onUnauthorized(path);
   if (!res.ok) {
     let msg = res.statusText, details;
     try { const b = await res.json(); msg = b.error?.message ?? msg; details = b.error?.details; } catch { /* non-JSON */ }
@@ -19,7 +41,22 @@ async function req<T>(path: string, init?: RequestInit): Promise<T> {
   return res.status === 204 ? (undefined as T) : res.json();
 }
 
+const post = (body: unknown) => ({ method: "POST", body: JSON.stringify(body) });
+
 export const api = {
+  authConfig: () => req<{ allow_signup: boolean }>("/api/auth/config"),
+  login: (email: string, password: string) => req<AuthResult>("/api/auth/login", post({ email, password })),
+  signup: (email: string, password: string, name?: string) => req<AuthResult>("/api/auth/signup", post({ email, password, name })),
+  me: () => req<User>("/api/auth/me"),
+  changePassword: (current_password: string, new_password: string) => req<AuthResult>("/api/auth/password", post({ current_password, new_password })),
+  logoutAll: () => req<void>("/api/auth/logout-all", { method: "POST" }),
+  adminUsers: (q = "", limit = 100) => req<Page<AdminUser>>(`/api/admin/users?limit=${limit}&q=${encodeURIComponent(q)}`),
+  adminUser: (id: string) => req<AdminUser>(`/api/admin/users/${id}`),
+  adminUpdateUser: (id: string, patch: { is_active?: boolean; role?: string }) =>
+    req<User>(`/api/admin/users/${id}`, { method: "PATCH", body: JSON.stringify(patch) }),
+  adminStats: () => req<AdminStats>("/api/admin/stats"),
+  userDocuments: (userId: string, limit = 200) => req<Page<DocumentOut>>(`/api/documents?limit=${limit}&owner_id=${userId}`),
+  userHistory: (userId: string, limit = 100) => req<Page<ConversationOut>>(`/api/chat/history?limit=${limit}&user_id=${userId}`),
   stats: () => req<Stats>("/api/stats"),
   ready: () => req<{ status: string; checks: Record<string, unknown> }>("/api/health/ready"),
   documents: (limit = 100) => req<Page<DocumentOut>>(`/api/documents?limit=${limit}`),
@@ -34,7 +71,15 @@ export const api = {
   runs: (limit = 30) => req<Page<EvaluationRun>>(`/api/evaluation/runs?limit=${limit}`),
   run: (id: string) => req<EvaluationRunDetail>(`/api/evaluation/runs/${id}`),
   startRun: (body: Record<string, unknown>) => req<EvaluationRun>("/api/evaluation/run", { method: "POST", body: JSON.stringify(body) }),
-  exportUrl: (id: string, format: "csv" | "json") => `${BASE}/api/evaluation/runs/${id}/export?format=${format}`,
+  /** Exports need the bearer token, so fetch the file and hand the browser a blob link. */
+  exportRun: async (id: string, format: "csv" | "json") => {
+    const res = await fetch(`${BASE}/api/evaluation/runs/${id}/export?format=${format}`, { headers: authHeaders() });
+    if (!res.ok) throw new ApiError(res.statusText, res.status);
+    const url = URL.createObjectURL(await res.blob());
+    const a = Object.assign(document.createElement("a"), { href: url, download: `evaluation-${id}.${format}` });
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  },
 };
 
 export interface StreamHandlers {
@@ -49,7 +94,8 @@ export interface StreamHandlers {
 
 /** POST + Server-Sent Events reader (EventSource cannot POST). */
 export async function streamChat(body: Record<string, unknown>, h: StreamHandlers, signal?: AbortSignal) {
-  const res = await fetch(BASE + "/api/chat/stream", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal });
+  const res = await fetch(BASE + "/api/chat/stream", { method: "POST", headers: { "Content-Type": "application/json", ...authHeaders() }, body: JSON.stringify(body), signal });
+  if (res.status === 401) onUnauthorized("/api/chat/stream");
   if (!res.ok || !res.body) {
     let msg = res.statusText;
     try { msg = (await res.json()).error?.message ?? msg; } catch { /* ignore */ }

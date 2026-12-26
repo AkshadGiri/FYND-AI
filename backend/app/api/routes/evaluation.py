@@ -9,14 +9,15 @@ from fastapi.responses import Response
 from sqlalchemy import func, select
 from sqlalchemy.orm import selectinload
 
-from app.api.deps import get_container
+from app.api.deps import get_container, require_admin
 from app.core.exceptions import NotFound, ValidationFailed
 from app.database.models import EvaluationResult, EvaluationRun
 from app.database.schemas import EvaluationRequest, EvaluationRunDetail, EvaluationRunOut, Page
 from app.evaluation.comparison import compare_runs
 from app.services.container import Container
 
-router = APIRouter(prefix="/api/evaluation", tags=["evaluation"])
+# the benchmark runs on the shared sample corpus and exposes system configuration: admins only
+router = APIRouter(prefix="/api/evaluation", tags=["evaluation"], dependencies=[Depends(require_admin)])
 
 
 @router.post("/run", response_model=EvaluationRunOut, status_code=status.HTTP_202_ACCEPTED)

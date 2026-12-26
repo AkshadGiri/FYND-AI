@@ -4,7 +4,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 \
 WORKDIR /app
 
 RUN pip install torch --index-url https://download.pytorch.org/whl/cpu
-COPY requirements.txt requirements-eval.txt requirements-dev.txt ./
+COPY requirements*.txt ./
 RUN pip install -r requirements.txt -r requirements-eval.txt
 
 # Bake the default embedding + reranker models into the image so the container runs offline.

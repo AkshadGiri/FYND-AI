@@ -3,9 +3,10 @@ from __future__ import annotations
 from fastapi import APIRouter, BackgroundTasks, Depends, File, Query, Response, UploadFile, status
 from fastapi.concurrency import run_in_threadpool
 from sqlalchemy import func, select
-from sqlalchemy.orm import selectinload
+from sqlalchemy.orm import Session, selectinload
 
-from app.api.deps import get_container
+from app.api.deps import get_container, get_current_user
+from app.core.auth import Principal
 from app.core.exceptions import NotFound
 from app.core.security import validate_upload
 from app.database.models import Document
@@ -15,12 +16,24 @@ from app.services.container import Container
 router = APIRouter(prefix="/api/documents", tags=["documents"])
 
 
+def owned_document(s: Session, document_id: str, user: Principal, *, with_chunks: bool = False) -> Document:
+    """Owner or admin only. Anything else is a 404, so ids of other users' documents are not confirmed."""
+    q = select(Document).where(Document.id == document_id)
+    if with_chunks:
+        q = q.options(selectinload(Document.chunks))
+    doc = s.scalar(q)
+    if doc is None or (doc.owner_id != user.id and not user.is_admin):
+        raise NotFound("Document not found")
+    return doc
+
+
 @router.post("/upload", response_model=UploadResponse, status_code=status.HTTP_202_ACCEPTED)
-async def upload_document(background: BackgroundTasks, file: UploadFile = File(...), c: Container = Depends(get_container)):
+async def upload_document(background: BackgroundTasks, file: UploadFile = File(...),
+                          user: Principal = Depends(get_current_user), c: Container = Depends(get_container)):
     limit = c.settings.max_upload_mb * 1024 * 1024
     data = await file.read(limit + 1)
     upload = validate_upload(file.filename, file.content_type, data, c.settings.max_upload_mb)
-    doc = await run_in_threadpool(c.ingestion.register, upload)
+    doc = await run_in_threadpool(c.ingestion.register, upload, user.id)
     background.add_task(c.ingestion.process, doc.id)  # parsing/embedding never blocks the request
     return UploadResponse(document=DocumentOut.model_validate(doc), message="Upload accepted; ingestion queued")
 
@@ -30,10 +43,13 @@ def list_documents(
     limit: int = Query(50, ge=1, le=200),
     offset: int = Query(0, ge=0),
     status_filter: str | None = Query(None, alias="status"),
+    owner_id: str | None = Query(None, description="Admins only: list another user's documents"),
+    user: Principal = Depends(get_current_user),
     c: Container = Depends(get_container),
 ):
     with c.db.session() as s:
-        q = select(Document)
+        target = owner_id if (owner_id and user.is_admin) else user.id
+        q = select(Document).where(Document.owner_id == target)
         if status_filter:
             q = q.where(Document.ingestion_status == status_filter)
         total = s.scalar(select(func.count()).select_from(q.subquery()))
@@ -42,22 +58,24 @@ def list_documents(
 
 
 @router.get("/{document_id}", response_model=DocumentDetail)
-def get_document(document_id: str, c: Container = Depends(get_container)):
+def get_document(document_id: str, user: Principal = Depends(get_current_user), c: Container = Depends(get_container)):
     with c.db.session() as s:
-        doc = s.scalar(select(Document).options(selectinload(Document.chunks)).where(Document.id == document_id))
-        if doc is None:
-            raise NotFound("Document not found")
-        return DocumentDetail.model_validate(doc)
+        return DocumentDetail.model_validate(owned_document(s, document_id, user, with_chunks=True))
 
 
 @router.delete("/{document_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_document(document_id: str, c: Container = Depends(get_container)):
+def delete_document(document_id: str, user: Principal = Depends(get_current_user), c: Container = Depends(get_container)):
+    with c.db.session() as s:
+        owned_document(s, document_id, user)
     c.ingestion.delete(document_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.post("/{document_id}/reindex", response_model=DocumentOut, status_code=status.HTTP_202_ACCEPTED)
-def reindex_document(document_id: str, background: BackgroundTasks, c: Container = Depends(get_container)):
+def reindex_document(document_id: str, background: BackgroundTasks, user: Principal = Depends(get_current_user),
+                     c: Container = Depends(get_container)):
+    with c.db.session() as s:
+        owned_document(s, document_id, user)
     c.ingestion.mark_for_reindex(document_id)
     background.add_task(c.ingestion.process, document_id)
     with c.db.session() as s:

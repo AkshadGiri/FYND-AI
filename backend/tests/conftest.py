@@ -22,6 +22,9 @@ from app.core.config import PROJECT_ROOT, Settings
 from app.generation.llm_provider import LLMResult
 from app.services.container import build_container
 
+ADMIN_EMAIL = "admin@fynd.test"
+ADMIN_PASSWORD = "admin-password-123"
+
 
 class LexicalReranker:
     """Deterministic stand-in for a cross-encoder: query-term overlap ratio, scaled to logit-like range."""
@@ -78,6 +81,10 @@ def settings(tmp_path: Path) -> Settings:
         min_rerank_score=-4.0,
         sample_documents_dir=PROJECT_ROOT / "data" / "sample_documents",
         evaluation_dataset_path=PROJECT_ROOT / "data" / "evaluation_dataset" / "dataset.json",
+        jwt_secret="test-secret-0123456789abcdef0123456789",
+        admin_email=ADMIN_EMAIL,
+        admin_password=ADMIN_PASSWORD,
+        auth_rate_limit_per_minute=10_000,
     )
 
 
@@ -94,12 +101,44 @@ def container(settings, llm):
 
 
 @pytest.fixture
-def client(container):
+def app(container):
     from app.main import create_app
 
-    app = create_app(container)
+    return create_app(container)
+
+
+@pytest.fixture
+def client(app):
+    """Signed in as the bootstrap admin (created at startup from ADMIN_EMAIL / ADMIN_PASSWORD)."""
     with TestClient(app) as tc:
+        login(tc, ADMIN_EMAIL, ADMIN_PASSWORD)
         yield tc
+
+
+@pytest.fixture
+def make_user(app):
+    """Factory: a separate signed-in client for a fresh normal user."""
+    clients = []
+
+    def _make(email: str = "alice@example.com", password: str = "alice-password-1") -> TestClient:
+        tc = TestClient(app)
+        tc.__enter__()
+        clients.append(tc)
+        r = tc.post("/api/auth/signup", json={"email": email, "password": password})
+        assert r.status_code == 201, r.text
+        tc.headers["Authorization"] = f"Bearer {r.json()['token']}"
+        return tc
+
+    yield _make
+    for tc in clients:
+        tc.__exit__(None, None, None)
+
+
+def login(tc: TestClient, email: str, password: str) -> dict:
+    r = tc.post("/api/auth/login", json={"email": email, "password": password})
+    assert r.status_code == 200, r.text
+    tc.headers["Authorization"] = f"Bearer {r.json()['token']}"
+    return r.json()
 
 
 def make_pdf(pages: list[str]) -> bytes:

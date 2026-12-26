@@ -66,8 +66,8 @@ export default function Evaluation() {
     <div>
       <PageHeader title="Evaluation" description="Dataset-grounded retrieval metrics for every strategy, plus RAGAS when an evaluator LLM is configured. No value is ever estimated."
         actions={current && current.status === "completed" && (<>
-          <Button variant="outline" size="sm" asChild><a href={api.exportUrl(current.id, "csv")}><Download />CSV</a></Button>
-          <Button variant="outline" size="sm" asChild><a href={api.exportUrl(current.id, "json")}><Download />JSON</a></Button>
+          <Button variant="outline" size="sm" onClick={() => api.exportRun(current.id, "csv")}><Download />CSV</Button>
+          <Button variant="outline" size="sm" onClick={() => api.exportRun(current.id, "json")}><Download />JSON</Button>
         </>)} />
       <div className="space-y-5 p-6">
         <Card className="p-4">

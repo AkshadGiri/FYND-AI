@@ -1,0 +1,10 @@
+# Only used by root-context builds (backend/Dockerfile.render). Ship backend code + data, nothing else.
+*
+!backend/
+!data/
+backend/.venv
+**/__pycache__
+**/*.pyc
+**/.pytest_cache
+backend/*.db
+data/uploads

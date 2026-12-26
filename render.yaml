@@ -1,0 +1,33 @@
+# Render Blueprint: the FYND RAG API on Render's free plan (no credit card).
+# Dashboard → New → Blueprint → pick this repo. You'll be asked for the `sync: false` values.
+services:
+  - type: web
+    name: fynd-rag-api
+    runtime: docker
+    plan: free
+    region: singapore            # keep close to the Supabase region
+    dockerContext: .
+    dockerfilePath: ./backend/Dockerfile.render
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: DATABASE_URL        # Supabase → Connect → Session pooler (IPv4) URI
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: ADMIN_EMAIL         # this account is created/promoted to admin at startup
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: CORS_ORIGINS        # JSON list, e.g. ["https://fynd-rag.vercel.app"]
+        sync: false
+      - key: LLM_API_KEY         # optional: without it answers are extractive (quoted evidence)
+        sync: false
+      - key: LLM_API_BASE
+        value: https://api.openai.com/v1
+      - key: LLM_MODEL
+        value: gpt-4o-mini
+      - key: MAX_UPLOAD_MB
+        value: "10"
+      - key: ALLOW_SIGNUP
+        value: "true"

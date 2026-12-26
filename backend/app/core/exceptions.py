@@ -30,6 +30,16 @@ class Conflict(FyndError):
     code = "conflict"
 
 
+class Unauthorized(FyndError):
+    status_code = 401
+    code = "unauthorized"
+
+
+class Forbidden(FyndError):
+    status_code = 403
+    code = "forbidden"
+
+
 class ProviderError(FyndError):
     status_code = 502
     code = "provider_error"

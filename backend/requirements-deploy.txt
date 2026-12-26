@@ -1,0 +1,3 @@
+-r requirements-core.txt
+# Free-tier hosting (512 MB RAM): the same MiniLM embedder + cross-encoder through ONNX Runtime, no PyTorch
+fastembed==0.10.0

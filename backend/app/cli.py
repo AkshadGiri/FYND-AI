@@ -1,6 +1,6 @@
 """Command line utilities.
 
-    python -m app.cli seed               # ingest data/sample_documents into the live index
+    python -m app.cli seed --owner you@example.com   # ingest data/sample_documents into that user's library
     python -m app.cli evaluate [--no-generation] [--top-k 5]
                                          # run the benchmark synchronously and print the results table
 """
@@ -22,7 +22,16 @@ MIME = {"md": "text/markdown", "txt": "text/plain", "pdf": "application/pdf",
         "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document"}
 
 
-def seed(c) -> None:
+def seed(c, owner_email: str) -> None:
+    from sqlalchemy import func, select
+
+    from app.database.models import User
+
+    with c.db.session() as s:
+        owner = s.scalar(select(User).where(func.lower(User.email) == owner_email.strip().lower()))
+        if owner is None:
+            raise SystemExit(f"No user with email {owner_email}; sign up first (or set ADMIN_EMAIL/ADMIN_PASSWORD)")
+        owner_id = owner.id
     for path in sorted(c.settings.sample_documents_dir.iterdir()):
         ext = path.suffix.lstrip(".").lower()
         if ext not in MIME:
@@ -30,7 +39,7 @@ def seed(c) -> None:
         try:
             upload = validate_upload(path.name, MIME.get(ext) or mimetypes.guess_type(path.name)[0], path.read_bytes(),
                                      c.settings.max_upload_mb)
-            doc_id = c.ingestion.ingest_sync(upload)
+            doc_id = c.ingestion.ingest_sync(upload, owner_id)
             print(f"indexed  {path.name}  ->  {doc_id}")
         except Conflict as exc:
             print(f"skipped  {path.name}  (already indexed: {exc.details.get('document_id')})")
@@ -73,7 +82,8 @@ def evaluate(c, top_k: int, include_generation: bool) -> int:
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="fynd")
     sub = p.add_subparsers(dest="cmd", required=True)
-    sub.add_parser("seed")
+    sd = sub.add_parser("seed")
+    sd.add_argument("--owner", required=True, help="email of the user who will own the sample documents")
     ev = sub.add_parser("evaluate")
     ev.add_argument("--top-k", type=int, default=5)
     ev.add_argument("--no-generation", action="store_true")
@@ -81,9 +91,12 @@ def main(argv: list[str] | None = None) -> int:
     settings = get_settings()
     configure_logging("WARNING", settings.log_json)
     c = build_container(settings)
+    from app.services.auth_service import ensure_admin
+
+    ensure_admin(c)
     c.ingestion.rebuild_bm25()
     if args.cmd == "seed":
-        seed(c)
+        seed(c, args.owner)
         return 0
     return evaluate(c, args.top_k, not args.no_generation)
 

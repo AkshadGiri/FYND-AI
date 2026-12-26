@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
 
-def build_engine(url: str) -> Engine:
+def build_engine(url: str, pool_size: int = 5, max_overflow: int = 5) -> Engine:
     if url.startswith("sqlite"):
         kwargs: dict = {"connect_args": {"check_same_thread": False}}
         if ":memory:" in url or url.endswith("://"):
@@ -23,12 +23,12 @@ def build_engine(url: str) -> Engine:
             dbapi_conn.execute("PRAGMA foreign_keys=ON")
 
         return engine
-    return create_engine(url, pool_pre_ping=True, pool_size=10, max_overflow=10)
+    return create_engine(url, pool_pre_ping=True, pool_size=pool_size, max_overflow=max_overflow, pool_recycle=1800)
 
 
 class Database:
-    def __init__(self, url: str) -> None:
-        self.engine = build_engine(url)
+    def __init__(self, url: str, pool_size: int = 5, max_overflow: int = 5) -> None:
+        self.engine = build_engine(url, pool_size, max_overflow)
         self.SessionLocal = sessionmaker(bind=self.engine, expire_on_commit=False, autoflush=False)
 
     @contextmanager

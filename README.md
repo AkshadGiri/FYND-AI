@@ -136,9 +136,9 @@ The abstention miss is worth understanding. q20 ("Which Kubernetes version intro
 ## Quick start (Docker)
 
 ```bash
-cp .env.example .env            # optional: add LLM_API_KEY for LLM answers and RAGAS
+cp .env.example .env            # set ADMIN_EMAIL / ADMIN_PASSWORD; optional LLM_API_KEY for LLM answers and RAGAS
 docker compose up -d --build    # postgres, qdrant, backend (models baked into the image), frontend
-docker compose exec backend python -m app.cli seed        # index the sample documents
+docker compose exec backend python -m app.cli seed --owner you@example.com   # index the samples into that account
 docker compose exec backend python -m app.cli evaluate    # run the benchmark and print the table
 ```
 
@@ -167,7 +167,7 @@ cd frontend && npm install && npm run dev   # http://localhost:5173, proxies /ap
 ### Tests
 
 ```bash
-cd backend && pytest        # 79 tests: ingestion, retrieval, RRF, reranking, citations, metrics, API, persistence
+cd backend && pytest        # 97 tests: ingestion, retrieval, RRF, reranking, citations, metrics, API, auth, isolation
 cd frontend && npm test     # citation rendering, metric formatting
 ```
 
@@ -190,6 +190,33 @@ Every setting is an environment variable; see [.env.example](.env.example). The 
 
 API credentials are only ever read on the server; the frontend never sees them.
 
+## Accounts, privacy and admin
+
+- **Email + password sign-in.** Passwords are hashed with scrypt (stdlib, per-user salt). Sessions are HS256 JWTs sent as `Authorization: Bearer`, valid for 7 days. Every request rechecks the account against the database, so disabling a user, changing a password or "sign out everywhere" takes effect immediately. Login and signup have their own stricter rate limit, and unknown emails take as long to reject as wrong passwords.
+- **Per-user data.** Each document and conversation belongs to an account. Retrieval filters by owner in both Qdrant and BM25, so one user's questions can never surface another user's passages. Another user's document or conversation returns 404, which doesn't reveal whether it exists. Duplicate detection is per user.
+- **Admin.** The account in `ADMIN_EMAIL`/`ADMIN_PASSWORD` is created (or promoted) at startup. Admins get an **Admin** page that lists every user with their activity (documents, conversations, questions, last active). From there an admin can open a user to see their documents and full chat history, disable or re-enable the account, and view system-wide usage and latency. Evaluation runs, Prometheus metrics and pipeline configuration are admin-only.
+- **Disclosure.** The signup form tells users that administrators can see their documents and chats. Keep that notice if you deploy this for other people.
+- `ALLOW_SIGNUP=false` closes public registration.
+
+## Free deployment (Render + Supabase + Vercel)
+
+This setup needs no credit card. PostgreSQL is the single source of truth: it stores uploaded file bytes, chunks, users and chats. The vector index and BM25 index live in the API's memory and are rebuilt from PostgreSQL on every start, so the free tier's ephemeral disk and sleep cycles lose nothing.
+
+| Piece | Host | Free-tier notes |
+|---|---|---|
+| PostgreSQL | Supabase | 500 MB. Pauses after a week without activity (resume from the dashboard). |
+| API | Render (Docker, [render.yaml](render.yaml)) | 512 MB RAM. Sleeps after 15 min idle, and the first request after that takes ~1 min. |
+| Frontend | Vercel ([frontend/vercel.json](frontend/vercel.json)) | Static build that calls the API directly via `VITE_API_URL`. |
+
+To fit 512 MB, [backend/Dockerfile.render](backend/Dockerfile.render) runs the same two MiniLM models through ONNX Runtime ([fastembed](https://github.com/qdrant/fastembed)) instead of PyTorch, in their int8-quantised builds (`ONNX_INT8=true`). Measured in that image under a 512 MB cap: about 190 MB idle, and 449 MB peak while ingesting the six sample documents, answering questions and then running the full benchmark. Quality matched the fp32 models: hybrid + rerank scored R@5 0.968, MRR 0.944 and NDCG@5 0.940 (vs 0.968 / 0.944 / 0.941 above).
+
+Steps:
+
+1. **Supabase.** Create a project. In **Connect → Session pooler**, copy the URI (`postgresql://postgres.<ref>:<password>@aws-…pooler.supabase.com:5432/postgres`). Use the pooler because Render has no IPv6 route to the direct host. Migrations run automatically.
+2. **Render.** Go to **New → Blueprint** and pick this repo. Fill in `DATABASE_URL`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `CORS_ORIGINS` (`["https://<your-app>.vercel.app"]`) and optionally `LLM_API_KEY`. `JWT_SECRET` is generated for you.
+3. **Vercel.** Import the repo with **Root Directory** `frontend` and set `VITE_API_URL=https://<your-service>.onrender.com`. Then put the final Vercel URL into Render's `CORS_ORIGINS`.
+4. Sign in with the admin account and upload documents in the UI. The CLI `seed` command writes to PostgreSQL directly, and a running in-memory index only picks those documents up after a restart.
+
 ## API
 
 | Method | Path | Description |
@@ -208,7 +235,13 @@ API credentials are only ever read on the server; the frontend never sees them.
 | GET | `/api/evaluation/runs` · `/runs/{id}` · `/runs/{id}/export?format=csv\|json` | History, details, export |
 | GET | `/api/evaluation/compare?run_ids=a,b` | Metric deltas between runs |
 | GET | `/api/evaluation/dataset` | The evaluation dataset |
-| GET | `/api/health` · `/api/health/ready` · `/api/metrics` · `/api/stats` | Liveness, readiness, Prometheus, dashboard summary |
+| GET | `/api/health` · `/api/health/ready` · `/api/metrics` · `/api/stats` | Liveness, readiness, Prometheus (admin), dashboard summary |
+| POST | `/api/auth/signup` · `/api/auth/login` | Create an account / sign in → `{token, user}` |
+| GET/POST | `/api/auth/me` · `/api/auth/password` · `/api/auth/logout-all` | Current user, change password, revoke all sessions |
+| GET/PATCH | `/api/admin/users` · `/api/admin/users/{id}` | Admin: users with activity; enable/disable, change role |
+| GET | `/api/admin/stats` | Admin: system-wide usage, latency and validation stats |
+
+Every endpoint except health, readiness and `/api/auth/{signup,login,config}` requires a bearer token. Evaluation and admin routes also require the admin role. Admins can pass `owner_id` to `/api/documents` and `user_id` to `/api/chat/history` to view another user's data.
 
 Errors share one shape, `{"error": {"code", "message", "details?"}, "request_id"}`, and every response carries an `X-Request-ID` header.
 
@@ -226,7 +259,8 @@ The interface is dark-first, built from charcoal surfaces with a single violet a
 - **Support is not relevance.** The validator checks that cited passages back each claim, not that the answer addresses the question (see the q20 result above). Answer relevance is measured by RAGAS when it is configured.
 - **CPU reranking latency.** The cross-encoder dominates query latency on CPU (about 1.2–1.7 s at 800-token chunks).
 - **Heuristic support scoring.** The lexical/semantic score can accept a paraphrase that subtly contradicts its source; enable LLM entailment for stricter checks.
-- **Single-node in-memory pieces.** BM25 and the rate limiter live in process memory, so running several API replicas would need Redis or OpenSearch.
+- **Single-node in-memory pieces.** BM25 and the rate limiter live in process memory, so running several API replicas would need Redis or OpenSearch. On the free deployment the vectors do too, which means startup time grows with the corpus.
+- **Free-tier limits.** Cold starts take about a minute, uploads are capped at 10 MB, and the 512 MB of RAM leaves room for a modest corpus rather than thousands of documents.
 - **No OCR.** Scanned PDFs are rejected with a clear message.
 - **Approximate token counts.** Chunk token counts use a word/punctuation regex, not the embedding model's tokenizer.
 - **TruLens** is not integrated (RAGAS is the evaluation framework).

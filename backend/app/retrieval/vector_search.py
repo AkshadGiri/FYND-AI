@@ -15,8 +15,10 @@ class VectorSearcher:
     def embed(self, query: str) -> list[float]:
         return self.embedder.embed_query(query)
 
-    def search_vector(self, vector: list[float], top_k: int, document_ids: list[str] | None = None) -> list[ScoredChunk]:
-        return self.store.search(vector, top_k, document_ids)
+    def search_vector(self, vector: list[float], top_k: int, document_ids: list[str] | None = None,
+                      owner_id: str | None = None) -> list[ScoredChunk]:
+        return self.store.search(vector, top_k, document_ids, owner_id)
 
-    def search(self, query: str, top_k: int, document_ids: list[str] | None = None) -> list[ScoredChunk]:
-        return self.search_vector(self.embed(query), top_k, document_ids)
+    def search(self, query: str, top_k: int, document_ids: list[str] | None = None,
+               owner_id: str | None = None) -> list[ScoredChunk]:
+        return self.search_vector(self.embed(query), top_k, document_ids, owner_id)

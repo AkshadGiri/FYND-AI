@@ -11,7 +11,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from pydantic import Field, SecretStr
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
@@ -29,8 +29,21 @@ class Settings(BaseSettings):
     rate_limit_per_minute: int = 120
     rate_limit_enabled: bool = True
 
+    # --- Authentication ----------------------------------------------------
+    # JWT_SECRET must be set to a long random value outside development/test.
+    jwt_secret: SecretStr = SecretStr("dev-insecure-change-me")
+    jwt_expiry_minutes: int = 60 * 24 * 7
+    allow_signup: bool = True
+    # When both are set, this admin account is created (or promoted) at startup.
+    admin_email: str | None = None
+    admin_password: SecretStr | None = None
+    auth_rate_limit_per_minute: int = 10
+
     # --- Storage -----------------------------------------------------------
     database_url: str = "postgresql+psycopg://fynd:fynd@localhost:5432/fynd"
+    # Hosted poolers (e.g. Supabase free: ~15 session connections) need a small pool.
+    db_pool_size: int = 5
+    db_max_overflow: int = 5
     upload_dir: Path = PROJECT_ROOT / "data" / "uploads"
     sample_documents_dir: Path = PROJECT_ROOT / "data" / "sample_documents"
     evaluation_dataset_path: Path = PROJECT_ROOT / "data" / "evaluation_dataset" / "dataset.json"
@@ -45,7 +58,8 @@ class Settings(BaseSettings):
     qdrant_collection: str = "fynd_chunks"
 
     # --- Embeddings --------------------------------------------------------
-    embedding_provider: Literal["sentence-transformers", "openai", "hash"] = "sentence-transformers"
+    # fastembed = the same MiniLM models via ONNX Runtime, no PyTorch (fits 512 MB free hosts)
+    embedding_provider: Literal["sentence-transformers", "fastembed", "openai", "hash"] = "sentence-transformers"
     embedding_model: str = "sentence-transformers/all-MiniLM-L6-v2"
     embedding_api_base: str | None = None
     embedding_api_key: SecretStr | None = None
@@ -65,6 +79,11 @@ class Settings(BaseSettings):
     final_top_k: int = 5
     reranker_enabled: bool = True
     reranker_model: str = "cross-encoder/ms-marco-MiniLM-L-6-v2"
+    reranker_provider: Literal["sentence-transformers", "fastembed"] = "sentence-transformers"
+    # fastembed only: int8-quantised ONNX builds of the default models (~130 MB less RAM; see onnx_models.py)
+    onnx_int8: bool = False
+    # Pairs scored per forward pass. Smaller = lower peak RAM (ONNX keeps its arena at the largest batch seen).
+    reranker_batch_size: int = 8
     default_retrieval_mode: Literal["vector", "bm25", "hybrid", "hybrid_rerank"] = "hybrid_rerank"
     # Below this cross-encoder logit the top chunk is treated as "no evidence".
     min_rerank_score: float = -6.0
@@ -91,6 +110,34 @@ class Settings(BaseSettings):
     eval_chunk_size: int = 220
     eval_chunk_overlap: int = 40
     eval_top_k: int = 5
+
+    @field_validator("jwt_secret", mode="before")
+    @classmethod
+    def _blank_secret_is_unset(cls, v):
+        """`JWT_SECRET=` left blank in .env means "not set" (rejected in production), never an empty key."""
+        return "dev-insecure-change-me" if v is None or (isinstance(v, str) and not v.strip()) else v
+
+    @field_validator("database_url")
+    @classmethod
+    def _psycopg_driver(cls, v: str) -> str:
+        """Accept the plain postgres:// URLs that hosting dashboards hand out."""
+        for prefix in ("postgres://", "postgresql://"):
+            if v.startswith(prefix):
+                return "postgresql+psycopg://" + v[len(prefix):]
+        return v
+
+    @model_validator(mode="after")
+    def _require_real_secret(self) -> "Settings":
+        if self.environment == "production" and (
+            self.jwt_secret.get_secret_value() == "dev-insecure-change-me" or len(self.jwt_secret.get_secret_value()) < 32
+        ):
+            raise ValueError("JWT_SECRET must be set to a random value of at least 32 characters in production")
+        return self
+
+    @property
+    def vectors_in_memory(self) -> bool:
+        """Embedded in-memory Qdrant: vectors are rebuilt from PostgreSQL at startup."""
+        return self.qdrant_location == ":memory:"
 
     @property
     def llm_configured(self) -> bool:

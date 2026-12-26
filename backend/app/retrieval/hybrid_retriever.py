@@ -47,6 +47,7 @@ class HybridRetriever:
         mode: RetrievalMode = RetrievalMode.HYBRID_RERANK,
         params: RetrievalParams | None = None,
         document_ids: list[str] | None = None,
+        owner_id: str | None = None,
     ) -> RetrievalTrace:
         p = params or self.params
         if mode == RetrievalMode.HYBRID_RERANK and self.reranker is None:
@@ -71,10 +72,10 @@ class HybridRetriever:
             with timer.stage("embedding"):
                 qvec = self.vector.embed(query)
             with timer.stage("vector_search"):
-                trace.vector_results = self.vector.search_vector(qvec, p.vector_top_k, document_ids)
+                trace.vector_results = self.vector.search_vector(qvec, p.vector_top_k, document_ids, owner_id)
         if mode in (RetrievalMode.BM25, RetrievalMode.HYBRID, RetrievalMode.HYBRID_RERANK):
             with timer.stage("bm25_search"):
-                trace.bm25_results = self.bm25.search(query, p.bm25_top_k, document_ids)
+                trace.bm25_results = self.bm25.search(query, p.bm25_top_k, document_ids, owner_id)
 
         if mode == RetrievalMode.VECTOR:
             ranked = single_list_as_fused(trace.vector_results)
