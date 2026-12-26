@@ -9,6 +9,7 @@ import Chat from "@/pages/Chat";
 import Inspector from "@/pages/Inspector";
 import Evaluation from "@/pages/Evaluation";
 import Login from "@/pages/Login";
+import Settings from "@/pages/Settings";
 import Admin from "@/pages/Admin";
 import AdminUser from "@/pages/AdminUser";
 import { AuthProvider, RequireAuth } from "@/lib/auth";
@@ -25,6 +26,7 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
               <Route path="chat" element={<Chat />} />
               <Route path="inspector" element={<Inspector />} />
               <Route path="documents" element={<Documents />} />
+              <Route path="settings" element={<Settings />} />
               <Route element={<RequireAuth admin />}>
                 <Route path="evaluation" element={<Evaluation />} />
                 <Route path="admin" element={<Admin />} />

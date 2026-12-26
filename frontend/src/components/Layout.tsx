@@ -1,5 +1,5 @@
 import { NavLink, Outlet } from "react-router-dom";
-import { BarChart3, FileText, FlaskConical, LayoutDashboard, LogOut, MessagesSquare, ScanSearch, ShieldCheck } from "lucide-react";
+import { BarChart3, FileText, FlaskConical, LayoutDashboard, LogOut, MessagesSquare, ScanSearch, ShieldCheck, UserCog } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/lib/auth";
 
@@ -44,12 +44,22 @@ export function Layout() {
           <div className="mt-auto hidden border-t border-border pt-4 md:block">
             <div className="truncate text-sm font-medium" title={user.email}>{user.name ?? user.email}</div>
             <div className="truncate text-[11px] text-muted-foreground">{user.name ? user.email : isAdmin ? "Administrator" : "Member"}</div>
-            <button onClick={logout} className="mt-3 flex items-center gap-2 text-xs text-muted-foreground hover:text-foreground">
-              <LogOut className="size-3.5" />Sign out
-            </button>
+            <div className="mt-3 flex items-center gap-4">
+              <NavLink to="/settings" className={({ isActive }) => cn("flex items-center gap-2 text-xs hover:text-foreground", isActive ? "text-foreground" : "text-muted-foreground")}>
+                <UserCog className="size-3.5" />Account
+              </NavLink>
+              <button onClick={logout} className="flex items-center gap-2 text-xs text-muted-foreground hover:text-foreground">
+                <LogOut className="size-3.5" />Sign out
+              </button>
+            </div>
           </div>
         )}
-        {user && <button onClick={logout} aria-label="Sign out" className="absolute right-4 top-5 text-muted-foreground md:hidden"><LogOut className="size-4" /></button>}
+        {user && (
+          <div className="absolute right-4 top-5 flex gap-3 text-muted-foreground md:hidden">
+            <NavLink to="/settings" aria-label="Account"><UserCog className="size-4" /></NavLink>
+            <button onClick={logout} aria-label="Sign out"><LogOut className="size-4" /></button>
+          </div>
+        )}
       </aside>
       <main className="scrollbar-thin min-w-0 flex-1 overflow-y-auto"><Outlet /></main>
     </div>
