@@ -2,7 +2,16 @@
 
 **Find the Evidence. Trust the Answer.**
 
+[![License: MIT](https://img.shields.io/badge/license-MIT-7c5cff.svg)](LICENSE)
+[![Live demo](https://img.shields.io/badge/demo-fynd--rag.vercel.app-7c5cff.svg)](https://fynd-rag.vercel.app)
+
+[Live demo](https://fynd-rag.vercel.app) · [Screenshots](#screenshots) · [Evidence](#evidence) · [Quick start](#quick-start-docker) · [References](#references)
+
 FYND RAG is a document research assistant. You upload documents and ask questions. It retrieves passages with four interchangeable strategies (dense vector search, BM25, Reciprocal Rank Fusion and cross-encoder reranking). It then generates an answer in which every factual paragraph carries an inline citation, and checks each citation separately: is it real, and does the cited passage actually support the claim? Retrieval quality is measured against a fixed evaluation dataset. RAGAS also runs when an evaluator LLM is configured.
+
+![Research chat: one question refused for lack of evidence, one answered with a checked citation](docs/images/chat.png)
+
+*The sample documents say nothing about gift cards, so the first question is refused instead of guessed. The second is answered with a citation that was checked against its source.*
 
 ---
 
@@ -27,6 +36,15 @@ FYND RAG handles each one: hybrid retrieval plus reranking for (1), an independe
 - **Evaluation:** Precision@K, Recall@K, Hit Rate@K, MRR and NDCG@K are implemented from scratch for every strategy. RAGAS adds Context Precision, Context Recall, Faithfulness and Answer Relevancy. Generation is also scored on abstention accuracy and citation coverage. Every run is persisted, comparable, and exportable to CSV or JSON.
 - **Observability:** structured JSON logs with request IDs, per-stage latency, Prometheus metrics at `/api/metrics`, and liveness and readiness probes.
 - **Works without paid services:** local embeddings and reranker. Without an LLM key, the chat runs in a clearly labelled *extractive* mode that quotes the cited passages word for word.
+
+## Screenshots
+
+| | |
+|---|---|
+| ![Citation drawer](docs/images/citation.png) **Citations open their source.** Click a number to read the exact passage it refers to. | ![Retrieval inspector](docs/images/inspector.png) **Retrieval inspector.** The exact code `PAY-4012` scores 2.49 with the cross-encoder, and the next passage scores −11.0. |
+| ![Evaluation page](docs/images/evaluation.png) **Evaluation.** All four strategies on the same dataset. Metrics that were not measured show "—". | ![Documents page](docs/images/documents.png) **Documents.** Indexing status, chunk count and content hash for each file. |
+
+The screenshots show this repository's code running the free-tier image locally on [data/sample_documents](data/sample_documents), without an LLM key (extractive mode).
 
 ## Architecture
 
@@ -133,6 +151,42 @@ The abstention miss is worth understanding. q20 ("Which Kubernetes version intro
 
 **RAGAS:** *skipped* in this run (no evaluator key). Set `LLM_API_KEY` (or `EVALUATOR_API_KEY`) and re-run to measure Context Precision, Context Recall, Faithfulness and Answer Relevancy. No RAGAS numbers are reported here because none were measured.
 
+## Evidence
+
+Every claim below can be checked against a file in this repository or a command you can run.
+
+| Claim | Proof |
+|---|---|
+| Retrieval metrics are measured | [evaluation-run.json](docs/proof/evaluation-run.json) and [evaluation-run.csv](docs/proof/evaluation-run.csv): scores for every question and strategy, exported from the app |
+| Relevance is labelled by hand | [dataset.json](data/evaluation_dataset/dataset.json): 20 questions with the passages that answer them |
+| The tests pass | [test-results.txt](docs/proof/test-results.txt): 113 backend and 21 frontend tests, listed by name |
+| Users cannot see each other's data | [test_auth.py](backend/tests/test_auth.py) |
+| Rate limits cannot be bypassed with a forged `X-Forwarded-For`, and per-user limits hold under parallel requests | [test_security.py](backend/tests/test_security.py) |
+
+The exported run is a second, independent run from 2026-12-30 (`bd3de495`), made with the int8 models of the free-tier image under a 512 MB cap. It agrees closely with the table above:
+
+| Strategy | Precision@5 | Recall@5 | Hit Rate@5 | MRR | NDCG@5 | Avg retrieval latency |
+|---|---|---|---|---|---|---|
+| Vector | 0.289 | 0.935 | 1.000 | 0.917 | 0.874 | 4 ms |
+| BM25 | 0.411 | 0.903 | 0.944 | 0.889 | 0.866 | 0.3 ms |
+| Hybrid RRF | 0.300 | 0.949 | 1.000 | 0.907 | 0.896 | 5 ms |
+| **Hybrid RRF + Rerank** | 0.311 | 0.968 | 1.000 | 0.944 | 0.940 | 596 ms |
+
+Check the live deployment yourself:
+
+```bash
+# The site sends a strict Content-Security-Policy
+curl -sI https://fynd-rag.vercel.app | grep -i content-security-policy
+
+# Forging the client address that rate limiting uses is refused: 403
+curl -s -o /dev/null -w '%{http_code}\n' -H 'CF-Connecting-IP: 1.2.3.4' https://fynd-rag-api.onrender.com/api/health
+
+# API docs are off in production: 404
+curl -s -o /dev/null -w '%{http_code}\n' https://fynd-rag-api.onrender.com/docs
+```
+
+The API sleeps when idle, so the first request can take about a minute.
+
 ## Quick start (Docker)
 
 ```bash
@@ -168,7 +222,7 @@ cd frontend && npm install && npm run dev   # http://localhost:5173, proxies /ap
 
 ```bash
 cd backend && pytest        # 113 tests: ingestion, retrieval, RRF, reranking, citations, metrics, API, auth, isolation, limits
-cd frontend && npm test     # 20 tests: chat streaming, sessions, crash screen, citation rendering, formatting, CSP
+cd frontend && npm test     # 21 tests: chat streaming, sessions, crash screen, citation rendering, formatting, CSP
 ```
 
 The backend tests replace external dependencies with deterministic stand-ins: SQLite for PostgreSQL, embedded in-memory Qdrant (the real Qdrant query engine), a hashing embedder, a lexical reranker, a scripted LLM, and an `httpx.MockTransport` for the OpenAI-compatible client. Integration tests drive the full HTTP flow: upload → background ingestion → inspect → chat (blocking and SSE) → history → evaluation run → export → delete.
@@ -267,6 +321,8 @@ The interface is dark-first, built from charcoal surfaces with a single violet a
 
 - **Small benchmark.** 20 questions over 6 documents is a sanity benchmark, not a statistically strong one: a single question moves a metric by about 0.05.
 - **Support is not relevance.** The validator checks that cited passages back each claim, not that the answer addresses the question (see the q20 result above). Answer relevance is measured by RAGAS when it is configured.
+- **Extractive answers can wander.** Without an LLM key the app quotes the best-matching sentences, and some answers include correctly cited sentences from unrelated documents. "Citations verified" means the quotes match their sources, not that they all address the question.
+- **Wrong refusals happen.** "What is HNSW and which parameters tune it?" is refused on the live index settings although the sample primer covers HNSW: its document is a single large chunk, and the cross-encoder scores it below the threshold.
 - **CPU reranking latency.** The cross-encoder dominates query latency on CPU (about 1.2–1.7 s at 800-token chunks).
 - **Heuristic support scoring.** The lexical/semantic score can accept a paraphrase that subtly contradicts its source; enable LLM entailment for stricter checks.
 - **Single-node in-memory pieces.** BM25 and the rate limiter live in process memory, so running several API replicas would need Redis or OpenSearch, and a restart clears the rate-limit and failed-login counters (daily question counts are in PostgreSQL). On the free deployment the vectors do too, which means startup time grows with the corpus.
@@ -280,3 +336,34 @@ The interface is dark-first, built from charcoal surfaces with a single violet a
 ## Future improvements
 
 Query rewriting and multi-query retrieval for ambiguous questions; a learned fusion weight alongside RRF; claim-level NLI models for citation support; OCR via Tesseract; Redis-backed BM25 and rate limiting for horizontal scaling; email verification; larger, human-annotated evaluation sets with confidence intervals.
+
+## References
+
+**Methods**
+
+- Lewis et al., [Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks](https://arxiv.org/abs/2005.11401), 2020.
+- Robertson and Zaragoza, [The Probabilistic Relevance Framework: BM25 and Beyond](https://doi.org/10.1561/1500000019), 2009.
+- Cormack, Clarke and Büttcher, [Reciprocal Rank Fusion Outperforms Condorcet and Individual Rank Learning Methods](https://doi.org/10.1145/1571941.1572114), SIGIR 2009.
+- Reimers and Gurevych, [Sentence-BERT: Sentence Embeddings using Siamese BERT-Networks](https://arxiv.org/abs/1908.10084), 2019.
+- Wang et al., [MiniLM: Deep Self-Attention Distillation for Task-Agnostic Compression of Pre-Trained Transformers](https://arxiv.org/abs/2002.10957), 2020.
+- Nogueira and Cho, [Passage Re-ranking with BERT](https://arxiv.org/abs/1901.04085), 2019.
+- Järvelin and Kekäläinen, [Cumulated Gain-Based Evaluation of IR Techniques](https://doi.org/10.1145/582415.582418), 2002 (NDCG).
+- Es et al., [Ragas: Automated Evaluation of Retrieval Augmented Generation](https://arxiv.org/abs/2309.15217), 2023.
+
+**Models and tools**
+
+- [all-MiniLM-L6-v2](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2) (embeddings) and [ms-marco-MiniLM-L-6-v2](https://huggingface.co/cross-encoder/ms-marco-MiniLM-L-6-v2) (reranker)
+- [Qdrant](https://qdrant.tech/documentation/), [FastEmbed](https://github.com/qdrant/fastembed) and [Ragas](https://docs.ragas.io/)
+
+**Security and hosting**
+
+- Cloudflare, [HTTP request headers](https://developers.cloudflare.com/fundamentals/reference/http-headers/) (`CF-Connecting-IP`)
+- OWASP, [Authentication Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html)
+- MDN, [Content Security Policy](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CSP)
+- Render, [Deploy for free](https://render.com/docs/free)
+
+The "Ledgerly" payments platform in the sample documents is fictional.
+
+## License
+
+[MIT](LICENSE) © 2026 Akshad Giri. Third-party models and libraries keep their own licenses.

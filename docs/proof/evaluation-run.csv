@@ -1,0 +1,81 @@
+question_id,strategy,query_type,precision@5,recall@5,hit_rate@5,mrr,ndcg@5,latency_ms,context_precision,context_recall,faithfulness,answer_relevancy,answer_status,question
+q01,bm25,direct_factual,0.4,1.0,1.0,1.0,1.0,1.77,,,,,,What exit code does a container have when it is OOMKilled?
+q02,bm25,direct_factual,0.2,1.0,1.0,0.5,0.6309297535714575,0.18,,,,,,How long are idempotency keys stored by the payments platform?
+q03,bm25,exact_keyword,1.0,1.0,1.0,1.0,1.0,0.18,,,,,,PAY-4012
+q04,bm25,exact_keyword,0.2,1.0,1.0,1.0,1.0,0.16,,,,,,When should GW_FAILOVER_SECONDARY be used?
+q05,bm25,exact_keyword,0.2,1.0,1.0,1.0,1.0,0.21,,,,,,What does idx_scan in pg_stat_user_indexes tell me?
+q06,bm25,semantic,0.4,1.0,1.0,1.0,1.0,0.22,,,,,,How can a cache keep answering users quickly while it fetches a newer copy of a page in the background?
+q07,bm25,semantic,0.2,1.0,1.0,0.5,0.6309297535714575,0.16,,,,,,Why might adding many indexes make my inserts slower?
+q08,bm25,semantic,0.2,1.0,1.0,1.0,1.0,0.27,,,,,,How can an algorithm allow short bursts of traffic but still enforce an average request rate?
+q09,bm25,technical_terminology,0.4,1.0,1.0,1.0,1.0,0.54,,,,,,What is the difference between a liveness probe and a readiness probe?
+q10,bm25,technical_terminology,0.2,1.0,1.0,1.0,1.0,0.16,,,,,,What does the no-cache directive actually do?
+q11,bm25,technical_terminology,1.0,1.0,1.0,1.0,1.0,0.09,,,,,,What is HNSW and which parameters tune it?
+q12,bm25,multi_document,0.4,1.0,1.0,1.0,1.0,0.5,,,,,,"Which HTTP status code and header should an API use to tell clients to slow down, and how does that relate to caching headers like Retry-After or Cache-Control?"
+q13,bm25,multi_document,0.6,1.0,1.0,1.0,0.9060254355346823,0.33,,,,,,Why does keyword search complement dense embeddings for queries containing error codes such as LEDG-7700?
+q14,bm25,multi_chunk,0.2,0.5,1.0,1.0,0.6131471927654584,0.37,,,,,,"List the SEV1 obligations: acknowledgement time, escalation time, status update cadence and status page deadline."
+q15,bm25,multi_chunk,0.2,1.0,1.0,1.0,1.0,0.14,,,,,,"How do I diagnose a pod in CrashLoopBackOff, and what are its common causes?"
+q16,bm25,multi_chunk,1.0,1.0,1.0,1.0,1.0,0.17,,,,,,How does Reciprocal Rank Fusion merge result lists and why does it not need score normalization?
+q17,bm25,ambiguous,0.6,0.75,1.0,1.0,0.8048099750039491,0.1,,,,,,What happens when the limit is exceeded?
+q18,bm25,ambiguous,0.0,0.0,0.0,0.0,0.0,0.07,,,,,,How do I make it faster?
+q19,bm25,insufficient_evidence,,,,,,0.1,,,,,,What is the refund policy for international wire transfers?
+q20,bm25,insufficient_evidence,,,,,,0.13,,,,,,Which Kubernetes version introduced sidecar containers as a stable feature?
+q01,hybrid,direct_factual,0.4,1.0,1.0,1.0,1.0,5.36,,,,,,What exit code does a container have when it is OOMKilled?
+q02,hybrid,direct_factual,0.2,1.0,1.0,0.5,0.6309297535714575,5.86,,,,,,How long are idempotency keys stored by the payments platform?
+q03,hybrid,exact_keyword,0.2,1.0,1.0,1.0,1.0,6.21,,,,,,PAY-4012
+q04,hybrid,exact_keyword,0.2,1.0,1.0,1.0,1.0,4.15,,,,,,When should GW_FAILOVER_SECONDARY be used?
+q05,hybrid,exact_keyword,0.2,1.0,1.0,1.0,1.0,4.96,,,,,,What does idx_scan in pg_stat_user_indexes tell me?
+q06,hybrid,semantic,0.4,1.0,1.0,1.0,1.0,5.11,,,,,,How can a cache keep answering users quickly while it fetches a newer copy of a page in the background?
+q07,hybrid,semantic,0.2,1.0,1.0,1.0,1.0,3.71,,,,,,Why might adding many indexes make my inserts slower?
+q08,hybrid,semantic,0.2,1.0,1.0,0.5,0.6309297535714575,4.6,,,,,,How can an algorithm allow short bursts of traffic but still enforce an average request rate?
+q09,hybrid,technical_terminology,0.4,1.0,1.0,1.0,1.0,4.26,,,,,,What is the difference between a liveness probe and a readiness probe?
+q10,hybrid,technical_terminology,0.2,1.0,1.0,1.0,1.0,3.6,,,,,,What does the no-cache directive actually do?
+q11,hybrid,technical_terminology,0.2,1.0,1.0,1.0,1.0,3.8,,,,,,What is HNSW and which parameters tune it?
+q12,hybrid,multi_document,0.4,1.0,1.0,1.0,1.0,7.74,,,,,,"Which HTTP status code and header should an API use to tell clients to slow down, and how does that relate to caching headers like Retry-After or Cache-Control?"
+q13,hybrid,multi_document,0.4,0.6666666666666666,1.0,1.0,0.6713860725233041,6.17,,,,,,Why does keyword search complement dense embeddings for queries containing error codes such as LEDG-7700?
+q14,hybrid,multi_chunk,0.4,1.0,1.0,1.0,1.0,5.63,,,,,,"List the SEV1 obligations: acknowledgement time, escalation time, status update cadence and status page deadline."
+q15,hybrid,multi_chunk,0.2,1.0,1.0,1.0,1.0,5.0,,,,,,"How do I diagnose a pod in CrashLoopBackOff, and what are its common causes?"
+q16,hybrid,multi_chunk,0.2,1.0,1.0,1.0,1.0,4.69,,,,,,How does Reciprocal Rank Fusion merge result lists and why does it not need score normalization?
+q17,hybrid,ambiguous,0.6,0.75,1.0,1.0,0.787702056960637,3.47,,,,,,What happens when the limit is exceeded?
+q18,hybrid,ambiguous,0.4,0.6666666666666666,1.0,0.3333333333333333,0.41618115554873086,3.93,,,,,,How do I make it faster?
+q19,hybrid,insufficient_evidence,,,,,,4.87,,,,,,What is the refund policy for international wire transfers?
+q20,hybrid,insufficient_evidence,,,,,,4.56,,,,,,Which Kubernetes version introduced sidecar containers as a stable feature?
+q01,hybrid_rerank,direct_factual,0.4,1.0,1.0,1.0,1.0,872.66,,,,,verified,What exit code does a container have when it is OOMKilled?
+q02,hybrid_rerank,direct_factual,0.2,1.0,1.0,1.0,1.0,589.83,,,,,verified,How long are idempotency keys stored by the payments platform?
+q03,hybrid_rerank,exact_keyword,0.2,1.0,1.0,1.0,1.0,407.99,,,,,verified,PAY-4012
+q04,hybrid_rerank,exact_keyword,0.2,1.0,1.0,1.0,1.0,686.19,,,,,verified,When should GW_FAILOVER_SECONDARY be used?
+q05,hybrid_rerank,exact_keyword,0.2,1.0,1.0,1.0,1.0,614.15,,,,,verified,What does idx_scan in pg_stat_user_indexes tell me?
+q06,hybrid_rerank,semantic,0.4,1.0,1.0,1.0,1.0,745.05,,,,,verified,How can a cache keep answering users quickly while it fetches a newer copy of a page in the background?
+q07,hybrid_rerank,semantic,0.2,1.0,1.0,1.0,1.0,540.71,,,,,verified,Why might adding many indexes make my inserts slower?
+q08,hybrid_rerank,semantic,0.2,1.0,1.0,1.0,1.0,706.98,,,,,verified,How can an algorithm allow short bursts of traffic but still enforce an average request rate?
+q09,hybrid_rerank,technical_terminology,0.4,1.0,1.0,1.0,1.0,849.78,,,,,verified,What is the difference between a liveness probe and a readiness probe?
+q10,hybrid_rerank,technical_terminology,0.2,1.0,1.0,1.0,1.0,512.31,,,,,verified,What does the no-cache directive actually do?
+q11,hybrid_rerank,technical_terminology,0.2,1.0,1.0,1.0,1.0,481.66,,,,,verified,What is HNSW and which parameters tune it?
+q12,hybrid_rerank,multi_document,0.4,1.0,1.0,1.0,1.0,723.98,,,,,verified,"Which HTTP status code and header should an API use to tell clients to slow down, and how does that relate to caching headers like Retry-After or Cache-Control?"
+q13,hybrid_rerank,multi_document,0.4,0.6666666666666666,1.0,0.5,0.49818925746641285,690.59,,,,,verified,Why does keyword search complement dense embeddings for queries containing error codes such as LEDG-7700?
+q14,hybrid_rerank,multi_chunk,0.4,1.0,1.0,1.0,1.0,748.57,,,,,verified,"List the SEV1 obligations: acknowledgement time, escalation time, status update cadence and status page deadline."
+q15,hybrid_rerank,multi_chunk,0.2,1.0,1.0,1.0,1.0,491.83,,,,,verified,"How do I diagnose a pod in CrashLoopBackOff, and what are its common causes?"
+q16,hybrid_rerank,multi_chunk,0.2,1.0,1.0,1.0,1.0,440.59,,,,,verified,How does Reciprocal Rank Fusion merge result lists and why does it not need score normalization?
+q17,hybrid_rerank,ambiguous,0.6,0.75,1.0,1.0,0.7365896932159578,426.65,,,,,verified,What happens when the limit is exceeded?
+q18,hybrid_rerank,ambiguous,0.6,1.0,1.0,0.5,0.6797310500037655,440.48,,,,,insufficient_evidence,How do I make it faster?
+q19,hybrid_rerank,insufficient_evidence,,,,,,438.27,,,,,insufficient_evidence,What is the refund policy for international wire transfers?
+q20,hybrid_rerank,insufficient_evidence,,,,,,519.06,,,,,verified,Which Kubernetes version introduced sidecar containers as a stable feature?
+q01,vector,direct_factual,0.4,1.0,1.0,1.0,1.0,7.85,,,,,,What exit code does a container have when it is OOMKilled?
+q02,vector,direct_factual,0.2,1.0,1.0,0.5,0.6309297535714575,4.26,,,,,,How long are idempotency keys stored by the payments platform?
+q03,vector,exact_keyword,0.2,1.0,1.0,1.0,1.0,2.65,,,,,,PAY-4012
+q04,vector,exact_keyword,0.2,1.0,1.0,1.0,1.0,3.58,,,,,,When should GW_FAILOVER_SECONDARY be used?
+q05,vector,exact_keyword,0.2,1.0,1.0,1.0,1.0,4.34,,,,,,What does idx_scan in pg_stat_user_indexes tell me?
+q06,vector,semantic,0.4,1.0,1.0,0.5,0.6934264036172708,4.76,,,,,,How can a cache keep answering users quickly while it fetches a newer copy of a page in the background?
+q07,vector,semantic,0.2,1.0,1.0,1.0,1.0,3.88,,,,,,Why might adding many indexes make my inserts slower?
+q08,vector,semantic,0.2,1.0,1.0,0.5,0.6309297535714575,4.81,,,,,,How can an algorithm allow short bursts of traffic but still enforce an average request rate?
+q09,vector,technical_terminology,0.4,1.0,1.0,1.0,0.8503449055347546,3.9,,,,,,What is the difference between a liveness probe and a readiness probe?
+q10,vector,technical_terminology,0.2,1.0,1.0,1.0,1.0,3.82,,,,,,What does the no-cache directive actually do?
+q11,vector,technical_terminology,0.2,1.0,1.0,1.0,1.0,3.47,,,,,,What is HNSW and which parameters tune it?
+q12,vector,multi_document,0.4,1.0,1.0,1.0,0.9197207891481876,6.87,,,,,,"Which HTTP status code and header should an API use to tell clients to slow down, and how does that relate to caching headers like Retry-After or Cache-Control?"
+q13,vector,multi_document,0.2,0.3333333333333333,1.0,1.0,0.46927872602275644,5.17,,,,,,Why does keyword search complement dense embeddings for queries containing error codes such as LEDG-7700?
+q14,vector,multi_chunk,0.4,1.0,1.0,1.0,1.0,5.06,,,,,,"List the SEV1 obligations: acknowledgement time, escalation time, status update cadence and status page deadline."
+q15,vector,multi_chunk,0.2,1.0,1.0,1.0,1.0,5.2,,,,,,"How do I diagnose a pod in CrashLoopBackOff, and what are its common causes?"
+q16,vector,multi_chunk,0.2,1.0,1.0,1.0,1.0,4.18,,,,,,How does Reciprocal Rank Fusion merge result lists and why does it not need score normalization?
+q17,vector,ambiguous,0.4,0.5,1.0,1.0,0.6366824387328317,3.12,,,,,,What happens when the limit is exceeded?
+q18,vector,ambiguous,0.6,1.0,1.0,1.0,0.9060254355346823,3.01,,,,,,How do I make it faster?
+q19,vector,insufficient_evidence,,,,,,3.62,,,,,,What is the refund policy for international wire transfers?
+q20,vector,insufficient_evidence,,,,,,6.17,,,,,,Which Kubernetes version introduced sidecar containers as a stable feature?

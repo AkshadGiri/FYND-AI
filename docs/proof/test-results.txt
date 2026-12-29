@@ -1,0 +1,142 @@
+Test run of 2026-12-30. Reproduce: cd backend && pytest -vv ; cd frontend && npx vitest run --reporter=verbose
+
+== Backend ==
+tests/test_security.py::test_rotating_x_forwarded_for_does_not_bypass_the_limit PASSED
+tests/test_security.py::test_client_key_uses_configured_header_only PASSED
+tests/test_security.py::test_rate_limited_response_is_readable_by_the_browser PASSED
+tests/test_security.py::test_cors_preflight_does_not_use_up_the_limit PASSED
+tests/test_security.py::test_rate_limiter_evicts_old_entries PASSED
+tests/test_security.py::test_failed_logins_are_throttled_per_email PASSED
+tests/test_security.py::test_document_count_quota PASSED
+tests/test_security.py::test_storage_quota PASSED
+tests/test_security.py::test_daily_question_quota PASSED
+tests/test_security.py::test_zero_means_unlimited PASSED
+tests/test_security.py::test_parallel_questions_cannot_overshoot_the_quota PASSED
+tests/test_security.py::test_api_docs_are_off_in_production[/docs] PASSED
+tests/test_security.py::test_api_docs_are_off_in_production[/redoc] PASSED
+tests/test_security.py::test_api_docs_are_off_in_production[/openapi.json] PASSED
+tests/test_security.py::test_api_docs_are_off_in_production[/docs/oauth2-redirect] PASSED
+tests/test_auth.py::test_password_hashing PASSED
+tests/test_auth.py::test_unauthenticated_requests_are_rejected PASSED
+tests/test_auth.py::test_signup_login_me_flow PASSED
+tests/test_auth.py::test_bad_and_expired_tokens PASSED
+tests/test_auth.py::test_password_change_revokes_old_tokens PASSED
+tests/test_auth.py::test_wrong_current_password_is_not_a_session_error PASSED
+tests/test_auth.py::test_signup_can_be_disabled PASSED
+tests/test_auth.py::test_users_cannot_see_each_others_data PASSED
+tests/test_auth.py::test_same_file_for_two_users_is_not_a_duplicate PASSED
+tests/test_auth.py::test_normal_user_is_forbidden_from_admin_areas PASSED
+tests/test_auth.py::test_admin_sees_users_documents_and_chats PASSED
+tests/test_auth.py::test_admin_disables_user_and_session_dies PASSED
+tests/test_auth.py::test_admin_guards PASSED
+tests/test_auth.py::test_bootstrap_admin_is_idempotent PASSED
+tests/test_auth.py::test_production_requires_real_jwt_secret PASSED
+tests/test_auth.py::test_plain_postgres_urls_get_psycopg_driver PASSED
+tests/test_auth.py::test_blank_jwt_secret_is_treated_as_unset PASSED
+tests/test_api.py::test_health_and_readiness PASSED
+tests/test_api.py::test_document_lifecycle PASSED
+tests/test_api.py::test_pdf_upload_has_page_numbers PASSED
+tests/test_api.py::test_upload_rejections PASSED
+tests/test_api.py::test_retrieval_inspect_exposes_every_stage PASSED
+tests/test_api.py::test_chat_query_with_validated_citations PASSED
+tests/test_api.py::test_chat_insufficient_evidence PASSED
+tests/test_api.py::test_chat_stream_sse PASSED
+tests/test_api.py::test_unknown_conversation_404 PASSED
+tests/test_api.py::test_evaluation_endpoints PASSED
+tests/test_api.py::test_stats_and_prometheus PASSED
+tests/test_api.py::test_rate_limiting PASSED
+tests/test_api.py::test_openai_compatible_complete_and_stream PASSED
+tests/test_api.py::test_openai_compatible_errors_are_wrapped PASSED
+tests/test_citations.py::test_parse_citations_variants PASSED
+tests/test_citations.py::test_split_paragraphs_and_lists PASSED
+tests/test_citations.py::test_valid_supported_answer_is_verified PASSED
+tests/test_citations.py::test_missing_citation_detected PASSED
+tests/test_citations.py::test_invalid_citation_id_detected PASSED
+tests/test_citations.py::test_valid_id_but_unsupported_claim_is_flagged PASSED
+tests/test_citations.py::test_insufficient_evidence_message_passes PASSED
+tests/test_citations.py::test_headings_and_lead_ins_are_non_factual PASSED
+tests/test_citations.py::test_sentence_without_citation_inherits_paragraph_citation PASSED
+tests/test_citations.py::test_llm_entailment_veto PASSED
+tests/test_citations.py::test_generator_regenerates_once_then_succeeds PASSED
+tests/test_citations.py::test_generator_returns_safe_response_after_second_failure PASSED
+tests/test_citations.py::test_generator_keeps_only_verified_paragraphs_on_failure PASSED
+tests/test_citations.py::test_evidence_gate_skips_llm_when_nothing_relevant PASSED
+tests/test_citations.py::test_empty_retrieval_is_insufficient PASSED
+tests/test_citations.py::test_prompt_contains_backend_ids_and_injection_guard PASSED
+tests/test_citations.py::test_extractive_mode_produces_cited_verified_answer PASSED
+tests/test_citations.py::test_streaming_yields_sources_tokens_final PASSED
+tests/test_evaluation.py::test_precision_recall_basic PASSED
+tests/test_evaluation.py::test_mrr_and_hit_rate PASSED
+tests/test_evaluation.py::test_ndcg PASSED
+tests/test_evaluation.py::test_edge_cases_empty_retrieval_and_no_relevant PASSED
+tests/test_evaluation.py::test_aggregate_skips_undefined PASSED
+tests/test_evaluation.py::test_dataset_is_well_formed_and_covers_query_types PASSED
+tests/test_evaluation.py::test_every_relevant_passage_lands_in_a_chunk PASSED
+tests/test_evaluation.py::test_ragas_skipped_without_evaluator PASSED
+tests/test_evaluation.py::test_full_evaluation_run_persists_real_results PASSED
+tests/test_evaluation.py::test_compare_and_best_strategy PASSED
+tests/test_ingestion.py::test_pdf_extraction_preserves_page_numbers PASSED
+tests/test_ingestion.py::test_docx_extraction_and_metadata PASSED
+tests/test_ingestion.py::test_markdown_title_and_cleaning PASSED
+tests/test_ingestion.py::test_empty_document_rejected PASSED
+tests/test_ingestion.py::test_upload_validation_rejects_bad_files[x.exe-application/octet-stream-MZ-Unsupported] PASSED
+tests/test_ingestion.py::test_upload_validation_rejects_bad_files[x.pdf-application/pdf-not a pdf-valid PDF] PASSED
+tests/test_ingestion.py::test_upload_validation_rejects_bad_files[x.docx-application/octet-stream-PK\x03\x04garbage-DOCX] PASSED
+tests/test_ingestion.py::test_upload_validation_rejects_bad_files[x.txt-text/plain-\x00\x01binary-binary] PASSED
+tests/test_ingestion.py::test_upload_validation_rejects_bad_files[x.txt-image/png-hello-MIME] PASSED
+tests/test_ingestion.py::test_upload_validation_rejects_bad_files[x.txt-text/plain--empty] PASSED
+tests/test_ingestion.py::test_upload_size_limit PASSED
+tests/test_ingestion.py::test_safe_filename_strips_paths PASSED
+tests/test_ingestion.py::test_chunking_respects_size_and_overlap PASSED
+tests/test_ingestion.py::test_chunking_tracks_page_span_and_sections PASSED
+tests/test_ingestion.py::test_overlong_sentence_is_split PASSED
+tests/test_ingestion.py::test_invalid_chunk_config PASSED
+tests/test_ingestion.py::test_full_ingestion_indexes_all_three_stores PASSED
+tests/test_ingestion.py::test_duplicate_document_detected PASSED
+tests/test_ingestion.py::test_delete_removes_from_every_store PASSED
+tests/test_ingestion.py::test_failed_ingestion_leaves_no_orphans PASSED
+tests/test_ingestion.py::test_reindex_is_idempotent PASSED
+tests/test_ingestion.py::test_bm25_rebuilds_from_database_after_restart PASSED
+tests/test_ingestion.py::test_bm25_resyncs_when_another_process_wrote_chunks PASSED
+tests/test_ingestion.py::test_vectors_rebuild_from_database_after_restart PASSED
+tests/test_ingestion.py::test_embedded_qdrant_survives_concurrent_writers PASSED
+tests/test_reranking.py::test_rerank_reorders_and_preserves_original_metadata PASSED
+tests/test_reranking.py::test_rerank_ties_fall_back_to_fused_rank PASSED
+tests/test_reranking.py::test_rerank_empty PASSED
+tests/test_reranking.py::test_lexical_reranker_prefers_relevant_passage PASSED
+tests/test_retrieval.py::test_tokenizer_keeps_technical_identifiers PASSED
+tests/test_retrieval.py::test_bm25_exact_keyword_ranking_and_filter PASSED
+tests/test_retrieval.py::test_rrf_formula_dedup_and_provenance PASSED
+tests/test_retrieval.py::test_rrf_ignores_raw_score_scale PASSED
+tests/test_retrieval.py::test_rrf_empty_inputs PASSED
+tests/test_retrieval.py::test_vector_search_returns_scores_metadata_and_filters PASSED
+tests/test_retrieval.py::test_all_four_modes_produce_traces[vector] PASSED
+tests/test_retrieval.py::test_all_four_modes_produce_traces[bm25] PASSED
+tests/test_retrieval.py::test_all_four_modes_produce_traces[hybrid] PASSED
+tests/test_retrieval.py::test_all_four_modes_produce_traces[hybrid_rerank] PASSED
+ 32 passed in 23.61s 
+ 81 passed in 14.81s 
+
+== Frontend ==
+ ✓ src/csp.test.ts > allows only the site itself and the API origin 9ms
+ ✓ src/lib/utils.test.ts > never renders a missing metric as a number 7ms
+ ✓ src/lib/utils.test.ts > every strategy has a fixed label and color 2ms
+ ✓ src/effects.test.ts > no effect implicitly returns an expression or is async 13ms
+ ✓ src/lib/auth.test.tsx > 401 clears the token and goes to sign in 288ms
+ ✓ src/lib/auth.test.tsx > network error keeps the token, says the server is waking up, and recovers 52ms
+ ✓ src/lib/auth.test.tsx > 502 keeps the token, says the server is waking up, and recovers 29ms
+ ✓ src/features/chat/AnswerView.test.tsx > renders clickable citations and flags invalid ids 576ms
+ ✓ src/features/chat/AnswerView.test.tsx > marks each paragraph with its validation status 19ms
+ ✓ src/components/ErrorBoundary.test.tsx > replaces a crashed page with a reload button and recovers on navigation 595ms
+ ✓ src/lib/auth.test.tsx > says the server is waking up while the first request hangs 14ms
+ ✓ src/lib/auth.test.tsx > backs off, gives up after 90 seconds with the token kept, and can try again 443ms
+ ✓ src/lib/auth.test.tsx > a late 401 for a replaced token does not sign out the new session 13ms
+ ✓ src/components/ui/sheet.test.tsx > locks background scrolling without injecting a style tag 520ms
+ ✓ src/pages/Chat.test.tsx > survives scrollIntoView returning a Promise (Chrome/Edge 150+) 629ms
+ ✓ src/pages/Chat.test.tsx > aborts on New conversation and ignores late events from the old stream 231ms
+ ✓ src/pages/Chat.test.tsx > aborts when another conversation is opened, leaving its turns untouched 115ms
+ ✓ src/pages/Chat.test.tsx > shows the last conversation clicked even if an earlier one loads later 87ms
+ ✓ src/pages/Chat.test.tsx > aborts on unmount 49ms
+ ✓ src/pages/Chat.test.tsx > Stop keeps the partial text, labels it unvalidated, and Retry asks again 127ms
+ ✓ src/pages/Chat.test.tsx > does not hang on Generating when the connection drops without a final event 69ms
+      Tests  21 passed (21)
