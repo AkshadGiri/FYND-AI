@@ -19,8 +19,9 @@ function authHeaders(): Record<string, string> {
   return t ? { Authorization: `Bearer ${t}` } : {};
 }
 
-function onUnauthorized(path: string) {
-  if (!path.startsWith("/api/auth/login") && !path.startsWith("/api/auth/signup") && tokenStore.get()) {
+/** `sent` is the token the rejected request used: a late 401 for a replaced token must not end the new session. */
+function onUnauthorized(path: string, sent: string | null) {
+  if (!path.startsWith("/api/auth/login") && !path.startsWith("/api/auth/signup") && sent && tokenStore.get() === sent) {
     tokenStore.clear();
     window.dispatchEvent(new Event(SESSION_EXPIRED));
   }
@@ -31,8 +32,9 @@ export class ApiError extends Error {
 }
 
 async function req<T>(path: string, init?: RequestInit): Promise<T> {
+  const sent = tokenStore.get();
   const res = await fetch(BASE + path, { ...init, headers: { ...(init?.body instanceof FormData ? {} : { "Content-Type": "application/json" }), ...authHeaders(), ...init?.headers } });
-  if (res.status === 401) onUnauthorized(path);
+  if (res.status === 401) onUnauthorized(path, sent);
   if (!res.ok) {
     let msg = res.statusText, details;
     try { const b = await res.json(); msg = b.error?.message ?? msg; details = b.error?.details; } catch { /* non-JSON */ }
@@ -47,7 +49,7 @@ export const api = {
   authConfig: () => req<{ allow_signup: boolean }>("/api/auth/config"),
   login: (email: string, password: string) => req<AuthResult>("/api/auth/login", post({ email, password })),
   signup: (email: string, password: string, name?: string) => req<AuthResult>("/api/auth/signup", post({ email, password, name })),
-  me: () => req<User>("/api/auth/me"),
+  me: (signal?: AbortSignal) => req<User>("/api/auth/me", { signal }),
   changePassword: (current_password: string, new_password: string) => req<AuthResult>("/api/auth/password", post({ current_password, new_password })),
   logoutAll: () => req<void>("/api/auth/logout-all", { method: "POST" }),
   adminUsers: (q = "", limit = 100) => req<Page<AdminUser>>(`/api/admin/users?limit=${limit}&q=${encodeURIComponent(q)}`),
@@ -94,8 +96,9 @@ export interface StreamHandlers {
 
 /** POST + Server-Sent Events reader (EventSource cannot POST). */
 export async function streamChat(body: Record<string, unknown>, h: StreamHandlers, signal?: AbortSignal) {
+  const sent = tokenStore.get();
   const res = await fetch(BASE + "/api/chat/stream", { method: "POST", headers: { "Content-Type": "application/json", ...authHeaders() }, body: JSON.stringify(body), signal });
-  if (res.status === 401) onUnauthorized("/api/chat/stream");
+  if (res.status === 401) onUnauthorized("/api/chat/stream", sent);
   if (!res.ok || !res.body) {
     let msg = res.statusText;
     try { msg = (await res.json()).error?.message ?? msg; } catch { /* ignore */ }
