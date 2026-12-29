@@ -22,6 +22,10 @@ USER fynd
 ENV ENVIRONMENT=production EMBEDDING_PROVIDER=fastembed RERANKER_PROVIDER=fastembed ONNX_INT8=true \
     QDRANT_LOCATION=:memory: QDRANT_URL= HF_HUB_OFFLINE=1 \
     EMBEDDING_BATCH_SIZE=4 RERANKER_BATCH_SIZE=2 UPLOAD_DIR=/tmp/uploads SAMPLE_DOCUMENTS_DIR=/app/data/sample_documents \
+    CLIENT_IP_HEADER=CF-Connecting-IP \
+    MAX_DOCUMENTS_PER_USER=25 MAX_STORAGE_MB_PER_USER=20 MAX_QUESTIONS_PER_DAY=100 \
     EVALUATION_DATASET_PATH=/app/data/evaluation_dataset/dataset.json
 EXPOSE 8000
-CMD ["sh", "-c", "alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000} --workers 1 --proxy-headers --forwarded-allow-ips '*'"]
+# --no-proxy-headers: X-Forwarded-For starts with whatever the client sent, so uvicorn must not believe it. The app
+# reads CF-Connecting-IP instead, which Render's Cloudflare edge sets and refuses (403) when a client sends it.
+CMD ["sh", "-c", "alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000} --workers 1 --no-proxy-headers"]

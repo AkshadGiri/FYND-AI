@@ -11,6 +11,7 @@ from app.core.exceptions import NotFound
 from app.core.security import validate_upload
 from app.database.models import Document
 from app.database.schemas import DocumentDetail, DocumentOut, Page, UploadResponse
+from app.services import quotas
 from app.services.container import Container
 
 router = APIRouter(prefix="/api/documents", tags=["documents"])
@@ -33,7 +34,8 @@ async def upload_document(background: BackgroundTasks, file: UploadFile = File(.
     limit = c.settings.max_upload_mb * 1024 * 1024
     data = await file.read(limit + 1)
     upload = validate_upload(file.filename, file.content_type, data, c.settings.max_upload_mb)
-    doc = await run_in_threadpool(c.ingestion.register, upload, user.id)
+    check = None if user.is_admin else lambda s: quotas.check_upload(s, c.settings, user.id, len(upload.data))
+    doc = await run_in_threadpool(c.ingestion.register, upload, user.id, check)
     background.add_task(c.ingestion.process, doc.id)  # parsing/embedding never blocks the request
     return UploadResponse(document=DocumentOut.model_validate(doc), message="Upload accepted; ingestion queued")
 

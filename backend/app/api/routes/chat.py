@@ -10,7 +10,7 @@ from app.core.auth import Principal
 from app.core.exceptions import NotFound
 from app.database.models import Conversation
 from app.database.schemas import ChatRequest, ChatResponse, ConversationOut, Page
-from app.services import chat_service
+from app.services import chat_service, quotas
 from app.services.container import Container
 
 router = APIRouter(prefix="/api/chat", tags=["chat"])
@@ -18,11 +18,13 @@ router = APIRouter(prefix="/api/chat", tags=["chat"])
 
 @router.post("/query", response_model=ChatResponse)
 def query(req: ChatRequest, user: Principal = Depends(get_current_user), c: Container = Depends(get_container)):
+    quotas.consume_question(c, user)
     return chat_service.answer(c, req, user)
 
 
 @router.post("/stream", response_class=StreamingResponse)
 def stream(req: ChatRequest, user: Principal = Depends(get_current_user), c: Container = Depends(get_container)):
+    quotas.consume_question(c, user)  # before streaming starts, so the client gets a real 429
     return StreamingResponse(
         chat_service.stream(c, req, user),
         media_type="text/event-stream",

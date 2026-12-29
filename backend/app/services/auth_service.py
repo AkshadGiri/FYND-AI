@@ -7,7 +7,7 @@ from datetime import datetime, timezone
 from sqlalchemy import func, select
 
 from app.core.auth import DUMMY_HASH, create_token, hash_password, validate_credentials, verify_password
-from app.core.exceptions import Conflict, Forbidden, Unauthorized, ValidationFailed
+from app.core.exceptions import Conflict, Forbidden, RateLimited, Unauthorized, ValidationFailed
 from app.core.logging import get_logger
 from app.database.models import User
 from app.services.container import Container
@@ -42,6 +42,10 @@ def signup(c: Container, email: str, password: str, name: str | None) -> dict:
 
 def login(c: Container, email: str, password: str) -> dict:
     email = email.strip().lower()
+    # counted before the password check, so parallel guesses can't slip through; success clears it
+    if c.settings.rate_limit_enabled and not c.login_limiter.allow(email):
+        wait = c.login_limiter.retry_after(email)
+        raise RateLimited(f"Too many failed sign-in attempts for this email. Try again in {-(-wait // 60)} minutes.", retry_after=wait)
     with c.db.session() as s:
         user = s.scalar(select(User).where(func.lower(User.email) == email))
         # always run one scrypt verification so response time doesn't reveal whether the email exists
@@ -51,6 +55,7 @@ def login(c: Container, email: str, password: str) -> dict:
         if not user.is_active:
             raise Forbidden("This account has been disabled")
         user.last_login_at = datetime.now(timezone.utc)
+        c.login_limiter.reset(email)
         return {"token": _token(c, user), "user": user_out(user)}
 
 

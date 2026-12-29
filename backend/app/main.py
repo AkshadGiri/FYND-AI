@@ -17,7 +17,7 @@ from app.core.config import Settings, get_settings
 from app.core.exceptions import FyndError
 from app.core.logging import configure_logging, get_logger, request_id_var
 from app.core.metrics import HTTP_ERRORS, HTTP_REQUESTS
-from app.core.security import RateLimiter
+from app.core.security import RateLimiter, client_key
 from app.services.container import Container, build_container
 
 log = get_logger("fynd")
@@ -55,16 +55,12 @@ def create_app(container: Container | None = None, settings: Settings | None = N
                     "with validated inline citations and RAG evaluation.",
         version="1.0.0",
         lifespan=lifespan,
+        # the interactive docs map the whole API, so they are for development only
+        **({"docs_url": None, "redoc_url": None, "openapi_url": None} if settings.environment == "production" else {}),
     )
     app.state.container = container
     limiter = RateLimiter(settings.rate_limit_per_minute)
     auth_limiter = RateLimiter(settings.auth_rate_limit_per_minute)  # brute-force protection for sign-in/sign-up
-
-    app.add_middleware(
-        CORSMiddleware, allow_origins=settings.cors_origins, allow_credentials=False,
-        allow_methods=["GET", "POST", "PATCH", "DELETE"], allow_headers=["Authorization", "Content-Type", "X-Request-ID"],
-        expose_headers=["X-Request-ID", "Content-Disposition"],
-    )
 
     @app.middleware("http")
     async def request_context(request: Request, call_next):
@@ -75,12 +71,18 @@ def create_app(container: Container | None = None, settings: Settings | None = N
         try:
             limited = request.url.path.startswith("/api/") and not request.url.path.startswith("/api/health") \
                 and request.url.path != "/api/metrics"
-            client = request.client.host if request.client else "unknown"
+            client = client_key(request.headers, request.client.host if request.client else None, settings.client_ip_header)
             is_auth = request.url.path in ("/api/auth/login", "/api/auth/signup") and request.method == "POST"
-            if settings.rate_limit_enabled and ((limited and not limiter.allow(client))
-                                                or (is_auth and not auth_limiter.allow(client))):
-                response = JSONResponse({"error": {"code": "rate_limited", "message": "Too many requests"}},
-                                        status_code=429, headers={"Retry-After": "60"})
+            blocked = None
+            if settings.rate_limit_enabled:
+                if limited and not limiter.allow(client):
+                    blocked = limiter
+                elif is_auth and not auth_limiter.allow(client):
+                    blocked = auth_limiter
+            if blocked:
+                wait = blocked.retry_after(client)
+                response = JSONResponse({"error": {"code": "rate_limited", "message": f"Too many requests. Try again in {wait} seconds."}},
+                                        status_code=429, headers={"Retry-After": str(wait)})
             else:
                 response = await call_next(request)
             route = request.scope.get("route")
@@ -98,10 +100,19 @@ def create_app(container: Container | None = None, settings: Settings | None = N
         finally:
             request_id_var.reset(token)
 
+    # Added last so it is outermost: 429 and 500 responses need CORS headers too, or the browser hides them
+    # from the page, and preflight requests must not use up the rate limit.
+    app.add_middleware(
+        CORSMiddleware, allow_origins=settings.cors_origins, allow_credentials=False,
+        allow_methods=["GET", "POST", "PATCH", "DELETE"], allow_headers=["Authorization", "Content-Type", "X-Request-ID"],
+        expose_headers=["X-Request-ID", "Content-Disposition"],
+    )
+
     @app.exception_handler(FyndError)
     async def fynd_error(_: Request, exc: FyndError):
         return JSONResponse({"error": {"code": exc.code, "message": exc.message, **({"details": exc.details} if exc.details else {})},
-                             "request_id": request_id_var.get()}, status_code=exc.status_code)
+                             "request_id": request_id_var.get()}, status_code=exc.status_code,
+                            headers={"Retry-After": str(exc.retry_after)} if exc.retry_after else None)
 
     @app.exception_handler(RequestValidationError)
     async def validation_error(_: Request, exc: RequestValidationError):

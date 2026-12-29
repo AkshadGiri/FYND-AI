@@ -28,6 +28,9 @@ class Settings(BaseSettings):
     cors_origins: list[str] = Field(default_factory=lambda: ["http://localhost:5173", "http://localhost:8080"])
     rate_limit_per_minute: int = 120
     rate_limit_enabled: bool = True
+    # Header holding the client address, set only behind a proxy that overwrites or rejects client-sent copies
+    # (Render: CF-Connecting-IP). Unset = the socket address. Never X-Forwarded-For: clients can prepend to it.
+    client_ip_header: str | None = None
 
     # --- Authentication ----------------------------------------------------
     # JWT_SECRET must be set to a long random value outside development/test.
@@ -38,6 +41,14 @@ class Settings(BaseSettings):
     admin_email: str | None = None
     admin_password: SecretStr | None = None
     auth_rate_limit_per_minute: int = 10
+    # Failed sign-ins allowed per email address, from any number of client addresses.
+    login_max_failures: int = 10
+    login_failure_window_minutes: int = 15
+
+    # --- Per-user limits (0 = unlimited; admins are exempt) -----------------
+    max_documents_per_user: int = 100
+    max_storage_mb_per_user: int = 100
+    max_questions_per_day: int = 200
 
     # --- Storage -----------------------------------------------------------
     database_url: str = "postgresql+psycopg://fynd:fynd@localhost:5432/fynd"

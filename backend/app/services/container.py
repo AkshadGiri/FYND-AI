@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from app.core.config import Settings
+from app.core.security import RateLimiter
 from app.database.session import Database
 from app.evaluation.ragas_evaluator import RagasEvaluator
 from app.evaluation.runner import EvaluationRunner
@@ -34,6 +35,7 @@ class Container:
     llm: LLMProvider | None
     generator: AnswerGenerator
     evaluation: EvaluationRunner
+    login_limiter: RateLimiter  # sign-in attempts per email
 
 
 def build_container(
@@ -68,4 +70,5 @@ def build_container(
                                   embed=embedder.embed_documents, entailment=entail)
     generator = AnswerGenerator(llm, validator, settings.min_rerank_score, settings.citation_max_regenerations)
     evaluation = EvaluationRunner(db, settings, embedder, reranker, generator, RagasEvaluator(settings))
-    return Container(settings, db, embedder, reranker, store, bm25, retriever, ingestion, llm, generator, evaluation)
+    login_limiter = RateLimiter(settings.login_max_failures, settings.login_failure_window_minutes * 60)
+    return Container(settings, db, embedder, reranker, store, bm25, retriever, ingestion, llm, generator, evaluation, login_limiter)

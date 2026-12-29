@@ -3,10 +3,13 @@
 from __future__ import annotations
 
 import io
+import ipaddress
+import math
 import re
 import threading
 import time
 import zipfile
+from collections.abc import Mapping
 from dataclasses import dataclass
 
 from app.core.exceptions import ValidationFailed
@@ -77,20 +80,53 @@ def validate_upload(filename: str | None, content_type: str | None, data: bytes,
     return ValidatedUpload(filename=clean, file_type=ext, data=data)
 
 
-class RateLimiter:
-    """Fixed-window per-client limiter. Good enough for a single-node deployment."""
+def client_key(headers: Mapping[str, str], peer: str | None, trusted_header: str | None) -> str:
+    """Address to rate-limit by: the one header our edge proxy sets itself, else the socket peer.
 
-    def __init__(self, per_minute: int) -> None:
-        self.per_minute = per_minute
-        self._hits: dict[str, tuple[int, float]] = {}
+    X-Forwarded-For is never used, because proxies append to whatever the client sent. IPv6 clients are
+    grouped by /64, the smallest block a customer normally controls.
+    """
+    if trusted_header:
+        try:
+            ip = ipaddress.ip_address(headers.get(trusted_header.lower(), "").strip())
+        except ValueError:
+            pass
+        else:
+            return str(ipaddress.ip_network((ip, 64), strict=False)) if ip.version == 6 else str(ip)
+    return peer or "unknown"
+
+
+class RateLimiter:
+    """Fixed-window limiter in process memory. Good enough for a single-node deployment."""
+
+    def __init__(self, limit: int, window_seconds: float = 60, max_keys: int = 20_000) -> None:
+        self.limit, self.window, self.max_keys = limit, window_seconds, max_keys
+        self._hits: dict[str, tuple[int, float]] = {}  # ordered by window start, oldest first
         self._lock = threading.Lock()
 
     def allow(self, key: str) -> bool:
         now = time.monotonic()
         with self._lock:
+            self._evict(now)
             count, start = self._hits.get(key, (0, now))
-            if now - start >= 60:
-                count, start = 0, now
-            count += 1
-            self._hits[key] = (count, start)
-            return count <= self.per_minute
+            self._hits[key] = (count + 1, start)
+            if len(self._hits) > self.max_keys:
+                del self._hits[next(iter(self._hits))]
+            return count < self.limit
+
+    def reset(self, key: str) -> None:
+        with self._lock:
+            self._hits.pop(key, None)
+
+    def retry_after(self, key: str) -> int:
+        """Whole seconds until the key's window ends."""
+        with self._lock:
+            _, start = self._hits.get(key, (0, time.monotonic()))
+        return max(1, math.ceil(start + self.window - time.monotonic()))
+
+    def _evict(self, now: float) -> None:
+        while self._hits:
+            oldest = next(iter(self._hits))
+            if now - self._hits[oldest][1] < self.window:
+                return
+            del self._hits[oldest]

@@ -7,12 +7,14 @@ class FyndError(Exception):
     status_code = 500
     code = "internal_error"
 
-    def __init__(self, message: str, *, status_code: int | None = None, details: dict | None = None) -> None:
+    def __init__(self, message: str, *, status_code: int | None = None, details: dict | None = None,
+                 retry_after: int | None = None) -> None:
         super().__init__(message)
         self.message = message
         if status_code is not None:
             self.status_code = status_code
         self.details = details or {}
+        self.retry_after = retry_after  # seconds, sent as the Retry-After header
 
 
 class ValidationFailed(FyndError):
@@ -38,6 +40,16 @@ class Unauthorized(FyndError):
 class Forbidden(FyndError):
     status_code = 403
     code = "forbidden"
+
+
+class RateLimited(FyndError):
+    status_code = 429
+    code = "rate_limited"
+
+
+class QuotaExceeded(FyndError):
+    status_code = 403
+    code = "quota_exceeded"
 
 
 class ProviderError(FyndError):

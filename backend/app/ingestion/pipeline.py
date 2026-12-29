@@ -9,9 +9,11 @@ from __future__ import annotations
 import hashlib
 import time
 import uuid
+from collections.abc import Callable
 from pathlib import Path
 
 from sqlalchemy import func, select
+from sqlalchemy.orm import Session
 
 from app.core.exceptions import Conflict, NotFound
 from app.core.logging import get_logger
@@ -59,7 +61,9 @@ class IngestionService:
         self._last_sync = float("-inf")
 
     # ------------------------------------------------------------------ register
-    def register(self, upload: ValidatedUpload, owner_id: str | None = None) -> Document:
+    def register(self, upload: ValidatedUpload, owner_id: str | None = None,
+                 check: Callable[[Session], None] | None = None) -> Document:
+        """Store the upload. `check` runs in the same transaction and raises to refuse it (quotas)."""
         digest = file_sha256(upload.data)
         with self.db.session() as s:
             # duplicates are checked per owner only, so the check never reveals another user's files
@@ -69,6 +73,8 @@ class IngestionService:
                     f"Duplicate document: identical content already uploaded as '{existing.filename}'",
                     details={"document_id": existing.id},
                 )
+            if check:
+                check(s)
             # original bytes live in the database (hosts like Render's free tier wipe local disk on restart);
             # user-supplied filenames are never used as filesystem paths
             doc = Document(owner_id=owner_id, filename=upload.filename, file_type=upload.file_type, file_hash=digest,
