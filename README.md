@@ -167,8 +167,8 @@ cd frontend && npm install && npm run dev   # http://localhost:5173, proxies /ap
 ### Tests
 
 ```bash
-cd backend && pytest        # 97 tests: ingestion, retrieval, RRF, reranking, citations, metrics, API, auth, isolation
-cd frontend && npm test     # citation rendering, metric formatting
+cd backend && pytest        # 98 tests: ingestion, retrieval, RRF, reranking, citations, metrics, API, auth, isolation
+cd frontend && npm test     # 19 tests: chat streaming, sessions, crash screen, citation rendering, formatting
 ```
 
 The backend tests replace external dependencies with deterministic stand-ins: SQLite for PostgreSQL, embedded in-memory Qdrant (the real Qdrant query engine), a hashing embedder, a lexical reranker, a scripted LLM, and an `httpx.MockTransport` for the OpenAI-compatible client. Integration tests drive the full HTTP flow: upload → background ingestion → inspect → chat (blocking and SSE) → history → evaluation run → export → delete.
