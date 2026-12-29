@@ -1,5 +1,6 @@
-import { NavLink, Outlet } from "react-router-dom";
+import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { BarChart3, FileText, FlaskConical, LayoutDashboard, LogOut, MessagesSquare, ScanSearch, ShieldCheck, UserCog } from "lucide-react";
+import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/lib/auth";
 
@@ -26,6 +27,7 @@ export function Logo() {
 
 export function Layout() {
   const { user, logout } = useAuth();
+  const { pathname } = useLocation();
   const isAdmin = user?.role === "admin";
   return (
     <div className="flex h-full flex-col md:flex-row">
@@ -61,7 +63,7 @@ export function Layout() {
           </div>
         )}
       </aside>
-      <main className="scrollbar-thin min-w-0 flex-1 overflow-y-auto"><Outlet /></main>
+      <main className="scrollbar-thin min-w-0 flex-1 overflow-y-auto"><ErrorBoundary resetKey={pathname}><Outlet /></ErrorBoundary></main>
     </div>
   );
 }

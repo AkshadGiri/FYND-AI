@@ -8,6 +8,7 @@ const MAP: Record<string, { tone: "good" | "warn" | "bad" | "neutral" | "primary
   failed: { tone: "bad", label: "Validation failed", icon: <ShieldAlert /> },
   insufficient_evidence: { tone: "neutral", label: "Insufficient evidence", icon: <CircleSlash /> },
   validating: { tone: "primary", label: "Validating citations", icon: <Loader2 className="animate-spin" /> },
+  stopped: { tone: "warn", label: "Stopped", icon: <CircleSlash /> },
   indexed: { tone: "good", label: "Indexed", icon: <CheckCircle2 /> },
   processing: { tone: "primary", label: "Processing", icon: <Loader2 className="animate-spin" /> },
   pending: { tone: "neutral", label: "Queued", icon: <Loader2 className="animate-spin" /> },

@@ -12,10 +12,12 @@ import Login from "@/pages/Login";
 import Settings from "@/pages/Settings";
 import Admin from "@/pages/Admin";
 import AdminUser from "@/pages/AdminUser";
+import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { AuthProvider, RequireAuth } from "@/lib/auth";
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
+    <ErrorBoundary>
     <BrowserRouter>
       <AuthProvider>
         <Routes>
@@ -38,5 +40,6 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
         </Routes>
       </AuthProvider>
     </BrowserRouter>
+    </ErrorBoundary>
   </React.StrictMode>,
 );
