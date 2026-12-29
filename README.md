@@ -143,7 +143,7 @@ docker compose exec backend python -m app.cli evaluate    # run the benchmark an
 ```
 
 - App: http://localhost:8080
-- API docs (Swagger): http://localhost:8000/docs
+- API docs (Swagger): http://localhost:8000/docs (switched off when `ENVIRONMENT=production`)
 - Readiness: http://localhost:8000/api/health/ready
 - Prometheus: http://localhost:8000/api/metrics
 
@@ -167,8 +167,8 @@ cd frontend && npm install && npm run dev   # http://localhost:5173, proxies /ap
 ### Tests
 
 ```bash
-cd backend && pytest        # 98 tests: ingestion, retrieval, RRF, reranking, citations, metrics, API, auth, isolation
-cd frontend && npm test     # 19 tests: chat streaming, sessions, crash screen, citation rendering, formatting
+cd backend && pytest        # 113 tests: ingestion, retrieval, RRF, reranking, citations, metrics, API, auth, isolation, limits
+cd frontend && npm test     # 20 tests: chat streaming, sessions, crash screen, citation rendering, formatting, CSP
 ```
 
 The backend tests replace external dependencies with deterministic stand-ins: SQLite for PostgreSQL, embedded in-memory Qdrant (the real Qdrant query engine), a hashing embedder, a lexical reranker, a scripted LLM, and an `httpx.MockTransport` for the OpenAI-compatible client. Integration tests drive the full HTTP flow: upload → background ingestion → inspect → chat (blocking and SSE) → history → evaluation run → export → delete.
@@ -187,16 +187,22 @@ Every setting is an environment variable; see [.env.example](.env.example). The 
 | `RERANKER_MODEL` / `MIN_RERANK_SCORE` | ms-marco-MiniLM-L-6-v2 / −6.0 | Reranker and the insufficient-evidence threshold. |
 | `CITATION_SUPPORT_THRESHOLD` / `CITATION_WEAK_THRESHOLD` | 0.35 / 0.20 | Support-score cut-offs. |
 | `MAX_UPLOAD_MB` / `RATE_LIMIT_PER_MINUTE` | 25 / 120 | Upload size and per-client rate limits. |
+| `AUTH_RATE_LIMIT_PER_MINUTE` | 10 | Sign-in and sign-up attempts per client. |
+| `LOGIN_MAX_FAILURES` / `LOGIN_FAILURE_WINDOW_MINUTES` | 10 / 15 | Failed sign-ins allowed per email address, from any number of clients. |
+| `CLIENT_IP_HEADER` | empty | Header that holds the client address behind a proxy. Empty uses the socket address. Only name a header your proxy sets itself. |
+| `MAX_DOCUMENTS_PER_USER` / `MAX_STORAGE_MB_PER_USER` / `MAX_QUESTIONS_PER_DAY` | 100 / 100 / 200 | Per-user limits. `0` means unlimited, and admins are exempt. `Dockerfile.render` lowers them to 25 / 20 / 100. |
 
 API credentials are only ever read on the server; the frontend never sees them.
 
 ## Accounts, privacy and admin
 
-- **Email + password sign-in.** Passwords are hashed with scrypt (stdlib, per-user salt). Sessions are HS256 JWTs sent as `Authorization: Bearer`, valid for 7 days. Every request rechecks the account against the database, so disabling a user, changing a password or "sign out everywhere" takes effect immediately. Login and signup have their own stricter rate limit, and unknown emails take as long to reject as wrong passwords.
+- **Email + password sign-in.** Passwords are hashed with scrypt (stdlib, per-user salt). Sessions are HS256 JWTs sent as `Authorization: Bearer`, valid for 7 days. Every request rechecks the account against the database, so disabling a user, changing a password or "sign out everywhere" takes effect immediately. Login and signup have their own stricter rate limit, repeated failures for one email are throttled across all clients, and unknown emails are treated exactly like wrong passwords.
 - **Per-user data.** Each document and conversation belongs to an account. Retrieval filters by owner in both Qdrant and BM25, so one user's questions can never surface another user's passages. Another user's document or conversation returns 404, which doesn't reveal whether it exists. Duplicate detection is per user.
 - **Admin.** The account in `ADMIN_EMAIL`/`ADMIN_PASSWORD` is created (or promoted) at startup. Admins get an **Admin** page that lists every user with their activity (documents, conversations, questions, last active). From there an admin can open a user to see their documents and full chat history, disable or re-enable the account, and view system-wide usage and latency. Evaluation runs, Prometheus metrics and pipeline configuration are admin-only.
 - **Disclosure.** The signup form tells users that administrators can see their documents and chats. Keep that notice if you deploy this for other people.
+- **Per-user limits.** Each account has a maximum number of documents, total stored bytes and questions per UTC day. Hitting one returns a clear message (403 for documents and storage, 429 with `Retry-After` for questions). A question counts when it is asked, so stopping the answer does not refund it.
 - `ALLOW_SIGNUP=false` closes public registration.
+- **Email addresses are not verified.** Anyone can register an address they do not own, so do not treat an email here as proof of identity.
 
 ## Free deployment (Render + Supabase + Vercel)
 
@@ -214,7 +220,7 @@ Steps:
 
 1. **Supabase.** Create a project. In **Connect → Session pooler**, copy the URI (`postgresql://postgres.<ref>:<password>@aws-…pooler.supabase.com:5432/postgres`). Use the pooler because Render has no IPv6 route to the direct host. Migrations run automatically.
 2. **Render.** Go to **New → Blueprint** and pick this repo. Fill in `DATABASE_URL`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `CORS_ORIGINS` (`["https://<your-app>.vercel.app"]`) and optionally `LLM_API_KEY`. `JWT_SECRET` is generated for you.
-3. **Vercel.** Import the repo with **Root Directory** `frontend` and set `VITE_API_URL=https://<your-service>.onrender.com`. Then put the final Vercel URL into Render's `CORS_ORIGINS`.
+3. **Vercel.** Import the repo with **Root Directory** `frontend` and set `VITE_API_URL=https://<your-service>.onrender.com`. Then put the final Vercel URL into Render's `CORS_ORIGINS`, and your API address into `connect-src` in [frontend/vercel.json](frontend/vercel.json); otherwise the browser blocks every API call.
 4. Sign in with the admin account and upload documents in the UI. The CLI `seed` command writes to PostgreSQL directly, and a running in-memory index only picks those documents up after a restart.
 
 ## API
@@ -247,7 +253,11 @@ Errors share one shape, `{"error": {"code", "message", "details?"}, "request_id"
 
 ## Security and reliability
 
-Uploads are checked by extension, MIME type and magic bytes (and the DOCX zip structure), with UTF-8 enforced for text files. Files are stored under server-generated names, so uploaded filenames never become filesystem paths. Uploaded content is parsed, never executed. Other measures: a per-client rate limit (429 + `Retry-After`), restricted CORS, transactional sessions with rollback, provider timeouts that surface as 502 rather than crashes, a backend container that runs as a non-root user, and services bound to 127.0.0.1 in Compose.
+Uploads are checked by extension, MIME type and magic bytes (and the DOCX zip structure), with UTF-8 enforced for text files. Files are stored under server-generated names, so uploaded filenames never become filesystem paths. Uploaded content is parsed, never executed. Other measures: restricted CORS, transactional sessions with rollback, provider timeouts that surface as 502 rather than crashes, a backend container that runs as a non-root user, and services bound to 127.0.0.1 in Compose.
+
+**Rate limiting** is per client (429 + `Retry-After`). `X-Forwarded-For` is never trusted, because proxies append to whatever the client sent. On Render the limit is keyed on `CF-Connecting-IP`, which Render's Cloudflare edge sets itself; a request that supplies its own copy is refused with 403. IPv6 clients are grouped by /64.
+
+**Content-Security-Policy.** The Vercel deployment only runs its own scripts and styles and only connects to itself and the API origin. It cannot be framed.
 
 ## Design
 
@@ -259,8 +269,9 @@ The interface is dark-first, built from charcoal surfaces with a single violet a
 - **Support is not relevance.** The validator checks that cited passages back each claim, not that the answer addresses the question (see the q20 result above). Answer relevance is measured by RAGAS when it is configured.
 - **CPU reranking latency.** The cross-encoder dominates query latency on CPU (about 1.2–1.7 s at 800-token chunks).
 - **Heuristic support scoring.** The lexical/semantic score can accept a paraphrase that subtly contradicts its source; enable LLM entailment for stricter checks.
-- **Single-node in-memory pieces.** BM25 and the rate limiter live in process memory, so running several API replicas would need Redis or OpenSearch. On the free deployment the vectors do too, which means startup time grows with the corpus.
+- **Single-node in-memory pieces.** BM25 and the rate limiter live in process memory, so running several API replicas would need Redis or OpenSearch, and a restart clears the rate-limit and failed-login counters (daily question counts are in PostgreSQL). On the free deployment the vectors do too, which means startup time grows with the corpus.
 - **Free-tier limits.** Cold starts take about a minute, uploads are capped at 10 MB, and the 512 MB of RAM leaves room for a modest corpus rather than thousands of documents.
+- **A failed-login throttle can lock someone out.** Whoever keeps guessing passwords for an address also blocks its owner from signing in for up to 15 minutes. Existing sessions keep working.
 - **No OCR.** Scanned PDFs are rejected with a clear message.
 - **Approximate token counts.** Chunk token counts use a word/punctuation regex, not the embedding model's tokenizer.
 - **TruLens** is not integrated (RAGAS is the evaluation framework).
@@ -268,4 +279,4 @@ The interface is dark-first, built from charcoal surfaces with a single violet a
 
 ## Future improvements
 
-Query rewriting and multi-query retrieval for ambiguous questions; a learned fusion weight alongside RRF; claim-level NLI models for citation support; OCR via Tesseract; Redis-backed BM25 and rate limiting for horizontal scaling; auth and per-tenant document filtering; larger, human-annotated evaluation sets with confidence intervals.
+Query rewriting and multi-query retrieval for ambiguous questions; a learned fusion weight alongside RRF; claim-level NLI models for citation support; OCR via Tesseract; Redis-backed BM25 and rate limiting for horizontal scaling; email verification; larger, human-annotated evaluation sets with confidence intervals.
