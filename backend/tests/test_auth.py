@@ -73,7 +73,17 @@ def test_password_change_revokes_old_tokens(make_user):
     assert alice.get("/api/auth/me").status_code == 401  # old session revoked
     alice.headers["Authorization"] = f"Bearer {r.json()['token']}"
     assert alice.get("/api/auth/me").status_code == 200
-    assert alice.post("/api/auth/password", json={"current_password": "wrong-pass", "new_password": "x" * 10}).status_code == 401
+
+
+def test_wrong_current_password_is_not_a_session_error(make_user):
+    """401 means "your session is invalid" and signs the browser out, so a typo here must not use it."""
+    alice = make_user()
+    r = alice.post("/api/auth/password", json={"current_password": "wrong-pass", "new_password": "x" * 10})
+    assert r.status_code == 400 and r.json()["error"]["message"] == "Current password is incorrect"
+    assert alice.get("/api/auth/me").status_code == 200
+    alice.headers["Authorization"] = "Bearer invalid"
+    r = alice.post("/api/auth/password", json={"current_password": "wrong-pass", "new_password": "x" * 10})
+    assert r.status_code == 401
 
 
 def test_signup_can_be_disabled(app, container):

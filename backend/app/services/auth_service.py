@@ -7,7 +7,7 @@ from datetime import datetime, timezone
 from sqlalchemy import func, select
 
 from app.core.auth import DUMMY_HASH, create_token, hash_password, validate_credentials, verify_password
-from app.core.exceptions import Conflict, Forbidden, Unauthorized
+from app.core.exceptions import Conflict, Forbidden, Unauthorized, ValidationFailed
 from app.core.logging import get_logger
 from app.database.models import User
 from app.services.container import Container
@@ -58,7 +58,8 @@ def change_password(c: Container, user_id: str, current: str, new: str) -> dict:
     with c.db.session() as s:
         user = s.get(User, user_id)
         if not verify_password(current, user.password_hash):
-            raise Unauthorized("Current password is incorrect")
+            # not 401: that means "session invalid" and would sign the browser out over a typo
+            raise ValidationFailed("Current password is incorrect")
         validate_credentials(user.email, new)
         user.password_hash = hash_password(new)
         user.token_version += 1  # every existing session is revoked
