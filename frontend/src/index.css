@@ -9,7 +9,8 @@
   --muted-foreground: 240 5% 62%;
   --foreground: 240 10% 94%;
   --border: 240 6% 18%;
-  --primary: 247 96% 68%;
+  --primary: 247 96% 78%; /* text, icons and tints: at least 5:1 on every surface */
+  --primary-solid: 247 85% 65%; /* fills behind white text: 4.8:1 */
   --primary-foreground: 0 0% 100%;
   --accent: 247 60% 20%;
   /* chart series — validated (dark, surface #16161a): see README "Design" */
@@ -20,6 +21,7 @@
 }
 html, body, #root { height: 100%; }
 body { @apply bg-background text-foreground antialiased; font-feature-settings: "cv11", "ss01"; }
+a:focus-visible, button:focus-visible, [tabindex]:focus-visible, input[type=checkbox]:focus-visible { outline: 2px solid hsl(var(--primary)); outline-offset: 2px; }
 ::selection { background: hsl(var(--primary) / 0.35); }
 .scrollbar-thin::-webkit-scrollbar { width: 8px; height: 8px; }
 .scrollbar-thin::-webkit-scrollbar-thumb { background: hsl(var(--border)); border-radius: 8px; }

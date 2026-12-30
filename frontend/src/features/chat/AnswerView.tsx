@@ -35,11 +35,11 @@ export function SourceList({ citations, onCite }: { citations: Citation[]; onCit
     <div className="mt-4 grid gap-1.5 border-t border-border pt-3">
       {citations.map((c) => (
         <button key={c.id} onClick={() => onCite(c)}
-          className={cn("flex items-center gap-2 rounded px-2 py-1 text-left text-xs hover:bg-muted", !c.cited && "opacity-50")}>
-          <span className="font-mono font-semibold text-primary">[{c.id}]</span>
-          <span className="truncate text-foreground">{c.document_name}</span>
-          <span className="text-muted-foreground">{c.page_number ? `— Page ${c.page_number}` : `— chunk ${c.chunk_index + 1}`}</span>
-          {!c.cited && <span className="ml-auto text-[10px] text-muted-foreground">retrieved, not cited</span>}
+          className="flex items-center gap-2 rounded px-2 py-1 text-left text-xs hover:bg-muted">
+          <span className={cn("font-mono font-semibold", c.cited ? "text-primary" : "text-muted-foreground")}>[{c.id}]</span>
+          <span className={cn("truncate", c.cited ? "text-foreground" : "text-muted-foreground")}>{c.document_name}</span>
+          <span className="shrink-0 text-muted-foreground">{c.page_number ? `— Page ${c.page_number}` : `— chunk ${c.chunk_index + 1}`}</span>
+          {!c.cited && <span className="ml-auto shrink-0 text-[11px] text-muted-foreground"><span className="hidden sm:inline">retrieved, </span>not cited</span>}
         </button>
       ))}
     </div>

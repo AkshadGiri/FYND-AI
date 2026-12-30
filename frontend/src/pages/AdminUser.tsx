@@ -6,6 +6,7 @@ import { useAsync } from "@/hooks/useAsync";
 import { PageHeader } from "@/components/Layout";
 import { StatusBadge } from "@/components/StatusBadge";
 import { Badge, Button, Card, CardContent, CardHeader, CardTitle, Empty } from "@/components/ui/primitives";
+import { SkeletonRows } from "@/components/ui/skeleton";
 import { AnswerView } from "@/features/chat/AnswerView";
 import { SourcePreview } from "@/features/chat/SourcePreview";
 import { cn, fmtBytes } from "@/lib/utils";
@@ -17,7 +18,7 @@ function Conversation({ c }: { c: ConversationOut }) {
   const questions = c.messages.filter((m) => m.role === "user").length;
   return (
     <div className="rounded-md border border-border">
-      <button className="flex w-full items-center gap-2 px-3 py-2.5 text-left text-sm hover:bg-muted/50" onClick={() => setOpen(!open)}>
+      <button aria-expanded={open} className="flex w-full flex-wrap items-center gap-2 px-3 py-2.5 text-left text-sm hover:bg-muted/50" onClick={() => setOpen(!open)}>
         {open ? <ChevronDown className="size-4" /> : <ChevronRight className="size-4" />}
         <span className="min-w-0 flex-1 truncate font-medium">{c.title ?? "Untitled conversation"}</span>
         <span className="shrink-0 text-xs text-muted-foreground">{questions} question{questions === 1 ? "" : "s"} · {new Date(c.created_at).toLocaleString()}</span>
@@ -54,11 +55,13 @@ export default function AdminUser() {
   const docs = useAsync(() => api.userDocuments(id), [id]);
   const chats = useAsync(() => api.userHistory(id), [id]);
   const u = user.data;
+  const [error, setError] = useState<string | null>(null);
 
   async function remove(docId: string, name: string) {
     if (!confirm(`Delete "${name}" from this user's library? This cannot be undone.`)) return;
-    await api.deleteDocument(docId);
-    await Promise.all([docs.reload(), user.reload()]);
+    setError(null);
+    try { await api.deleteDocument(docId); await Promise.all([docs.reload(), user.reload()]); }
+    catch (e) { setError(`Couldn't delete ${name}: ${(e as Error).message}`); }
   }
 
   return (
@@ -66,7 +69,7 @@ export default function AdminUser() {
       <PageHeader title={u?.email ?? "User"} description={u ? `${u.name ?? "No name"} · joined ${new Date(u.created_at).toLocaleDateString()} · last sign-in ${u.last_login_at ? new Date(u.last_login_at).toLocaleString() : "never"}` : undefined}
         actions={<Button variant="outline" size="sm" asChild><Link to="/admin"><ArrowLeft />All users</Link></Button>} />
       <div className="space-y-6 p-6">
-        {user.error && <Card className="p-4 text-sm text-red-300">{user.error}</Card>}
+        {(user.error || error) && <Card role="alert" className="p-4 text-sm text-red-300">{user.error ?? error}</Card>}
         {u && (
           <div className="flex flex-wrap gap-1.5">
             <Badge tone={u.role === "admin" ? "primary" : "neutral"}>{u.role}</Badge>
@@ -88,14 +91,14 @@ export default function AdminUser() {
                   <Badge tone={d.ingestion_status === "indexed" ? "good" : d.ingestion_status === "failed" ? "bad" : "warn"}>{d.ingestion_status}</Badge>
                   <Button size="icon" variant="ghost" aria-label={`Delete ${d.filename}`} onClick={() => remove(d.id, d.filename)}><Trash2 /></Button>
                 </div>
-              )) : <Empty title={docs.loading ? "Loading…" : "No documents uploaded"} />}
+              )) : docs.loading ? <SkeletonRows label="Loading documents" className="h-14" /> : <Empty title="No documents uploaded" />}
             </CardContent>
           </Card>
           <Card className="xl:col-span-3">
             <CardHeader><CardTitle>Chat history</CardTitle></CardHeader>
             <CardContent className="space-y-2">
               {chats.data?.items.length ? chats.data.items.map((c) => <Conversation key={c.id} c={c} />)
-                : <Empty title={chats.loading ? "Loading…" : "No conversations yet"} />}
+                : chats.loading ? <SkeletonRows label="Loading conversations" className="h-11" /> : <Empty title="No conversations yet" />}
             </CardContent>
           </Card>
         </div>

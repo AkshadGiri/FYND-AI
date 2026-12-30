@@ -2,20 +2,16 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Check, Loader2, Pencil, Plus, Trash2, X } from "lucide-react";
 import { Button, Input } from "@/components/ui/primitives";
+import { SkeletonRows } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { api } from "@/services/api";
 import type { ConversationOut } from "@/types/api";
 
-/** Chat history. `version` changes whenever the newest page should be fetched again. */
-export function ConversationList({ current, version, onNew, onDeleted }: {
-  current: string | null; version: number; onNew: () => void; onDeleted: (id: string) => void;
-}) {
+/** Chat history, shared by the sidebar and the drawer. `version` changes when the newest page should be fetched again. */
+export function useConversations(version: number) {
   const [items, setItems] = useState<ConversationOut[] | null>(null);
   const [total, setTotal] = useState(0);
   const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState<string | null>(null); // a conversation id, or "older"
-  const [editing, setEditing] = useState<{ id: string; title: string } | null>(null);
-  const refocus = useRef<string | null>(null); // return focus to the row whose title was edited
 
   const refresh = useCallback(async () => {
     try {
@@ -26,6 +22,16 @@ export function ConversationList({ current, version, onNew, onDeleted }: {
     } catch (e) { setError(`Couldn't load your conversations: ${(e as Error).message}`); }
   }, []);
   useEffect(() => { refresh(); }, [refresh, version]);
+  return { items, setItems, total, setTotal, error, setError };
+}
+
+export function ConversationList({ list, current, onNew, onDeleted, onPick }: {
+  list: ReturnType<typeof useConversations>; current: string | null; onNew: () => void; onDeleted: (id: string) => void; onPick?: () => void;
+}) {
+  const { items, setItems, total, setTotal, error, setError } = list;
+  const [busy, setBusy] = useState<string | null>(null); // a conversation id, or "older"
+  const [editing, setEditing] = useState<{ id: string; title: string } | null>(null);
+  const refocus = useRef<string | null>(null); // return focus to the row whose title was edited
 
   async function run(key: string, failed: string, action: () => Promise<void>) {
     if (busy) return;
@@ -65,11 +71,11 @@ export function ConversationList({ current, version, onNew, onDeleted }: {
   };
 
   return (
-    <div className="hidden w-64 shrink-0 flex-col border-r border-border lg:flex">
+    <div className="flex min-h-0 flex-1 flex-col">
       <div className="p-3"><Button variant="outline" className="w-full" onClick={onNew}><Plus />New conversation</Button></div>
       {error && <p role="alert" className="px-4 pb-2 text-xs text-red-300">{error}</p>}
       <div className="scrollbar-thin flex-1 space-y-0.5 overflow-y-auto px-2 pb-3">
-        {!items && !error && <p className="px-2.5 py-2 text-xs text-muted-foreground">Loading conversations…</p>}
+        {!items && !error && <SkeletonRows label="Loading conversations" className="h-7" />}
         {items?.map((c) => editing?.id === c.id ? (
           <form key={c.id} onSubmit={rename} className="flex items-center gap-0.5">
             <Input autoFocus required maxLength={120} aria-label="Conversation title" value={editing.title} className="h-8 px-2 text-xs"
@@ -79,9 +85,9 @@ export function ConversationList({ current, version, onNew, onDeleted }: {
           </form>
         ) : (
           <div key={c.id} className={cn("group flex items-center rounded", c.id === current ? "bg-muted text-foreground" : "text-muted-foreground hover:bg-muted/60")}>
-            <Link to={`/chat/${c.id}`} title={c.title ?? undefined} aria-current={c.id === current ? "page" : undefined}
+            <Link to={`/chat/${c.id}`} onClick={onPick} title={c.title ?? undefined} aria-current={c.id === current ? "page" : undefined}
               className="min-w-0 flex-1 truncate rounded px-2.5 py-2 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60">{c.title ?? "Untitled"}</Link>
-            <div className={cn("flex shrink-0", c.id !== current && busy !== c.id && "sr-only group-focus-within:not-sr-only group-focus-within:flex group-hover:not-sr-only group-hover:flex")}>
+            <div className={cn("flex shrink-0", c.id !== current && busy !== c.id && "lg:sr-only lg:group-focus-within:not-sr-only lg:group-focus-within:flex lg:group-hover:not-sr-only lg:group-hover:flex")}>
               <Button size="icon" variant="ghost" className="size-7 [&_svg]:size-3.5" title="Rename" aria-label={`Rename ${c.title ?? "Untitled"}`} disabled={!!busy} autoFocus={refocus.current === c.id}
                 onClick={() => { refocus.current = null; setEditing({ id: c.id, title: c.title ?? "" }); }}><Pencil /></Button>
               <Button size="icon" variant="ghost" className="size-7 [&_svg]:size-3.5" title="Delete" aria-label={`Delete ${c.title ?? "Untitled"}`} disabled={!!busy} onClick={() => remove(c)}>

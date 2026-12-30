@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import Chat from "./Chat";
 import { api, streamChat, type StreamHandlers } from "@/services/api";
@@ -40,7 +40,7 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks());
 
 async function ask(text: string) {
-  fireEvent.change(screen.getByPlaceholderText(/Ask a question/), { target: { value: text } });
+  fireEvent.change(screen.getByPlaceholderText(/Ask your documents/), { target: { value: text } });
   await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Send" })); });
 }
 
@@ -195,4 +195,26 @@ it("loads older conversations on request", async () => {
   expect(api.history).toHaveBeenLastCalledWith(2);
   expect(screen.getAllByRole("link").map((l) => l.textContent)).toEqual(["title one", "title two", "title three"]);
   expect(screen.queryByRole("button", { name: "Load older" })).not.toBeInTheDocument();
+});
+
+it("asks only the documents that were picked", async () => {
+  const doc = (id: string, status = "indexed") => ({ id, filename: `${id}.md`, file_type: "md", file_hash: "", file_size: 1, ingestion_status: status, ingestion_error: null, total_chunks: 1, total_pages: null, metadata: {}, created_at: "", updated_at: "" }) as never;
+  vi.spyOn(api, "documents").mockResolvedValue({ items: [doc("a"), doc("b"), doc("c", "failed")], total: 3, limit: 100, offset: 0 });
+  renderChat();
+  fireEvent.click(await screen.findByRole("button", { name: "Search in: all documents" }));
+  fireEvent.click(await screen.findByRole("checkbox", { name: "b.md" }));
+  expect(screen.queryByRole("checkbox", { name: "c.md" })).not.toBeInTheDocument(); // not searchable
+  fireEvent.click(screen.getByRole("button", { name: "Close" }));
+  expect(screen.getByRole("button", { name: "Search in: b.md" })).toBeInTheDocument();
+  await ask("q");
+  expect(calls[0].body.document_ids).toEqual(["b"]);
+});
+
+it("offers the conversations in a drawer on small screens", async () => {
+  renderChat();
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Conversations" })); });
+  const drawer = await screen.findByRole("dialog", { name: "Conversations" });
+  await act(async () => { fireEvent.click(await within(drawer).findByRole("link", { name: "title one" })); });
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  expect(await screen.findByText("answer one")).toBeInTheDocument();
 });

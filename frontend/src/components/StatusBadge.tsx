@@ -15,7 +15,7 @@ const MAP: Record<string, { tone: "good" | "warn" | "bad" | "neutral" | "primary
   running: { tone: "primary", label: "Running", icon: <Loader2 className="animate-spin" /> },
   completed: { tone: "good", label: "Completed", icon: <CheckCircle2 /> },
   skipped: { tone: "neutral", label: "Skipped", icon: <CircleSlash /> },
-  queued: { tone: "good", label: "Queued", icon: <CheckCircle2 /> },
+  uploaded: { tone: "good", label: "Uploaded", icon: <CheckCircle2 /> },
   uploading: { tone: "primary", label: "Uploading", icon: <Loader2 className="animate-spin" /> },
   waiting: { tone: "neutral", label: "Waiting", icon: <Loader2 /> },
   duplicate: { tone: "warn", label: "Duplicate", icon: <CircleSlash /> },

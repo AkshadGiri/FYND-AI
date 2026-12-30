@@ -8,7 +8,7 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        default: "bg-primary text-primary-foreground hover:bg-primary/90",
+        default: "bg-primary-solid text-primary-foreground hover:bg-primary-solid/90",
         outline: "border border-border bg-transparent hover:bg-muted",
         ghost: "hover:bg-muted",
         danger: "border border-red-500/30 text-red-300 hover:bg-red-500/10",
@@ -56,7 +56,7 @@ export const Badge = ({ className, tone, ...p }: React.HTMLAttributes<HTMLSpanEl
 );
 
 export const Input = React.forwardRef<HTMLInputElement, React.InputHTMLAttributes<HTMLInputElement>>(({ className, ...p }, ref) => (
-  <input ref={ref} className={cn("h-9 w-full rounded-md border border-border bg-background px-3 text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50", className)} {...p} />
+  <input ref={ref} className={cn("h-9 w-full rounded-md border border-border bg-background px-3 text-base md:text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50", className)} {...p} />
 ));
 Input.displayName = "Input";
 

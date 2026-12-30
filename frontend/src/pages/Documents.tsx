@@ -6,10 +6,11 @@ import { PageHeader } from "@/components/Layout";
 import { Button, Card, Empty } from "@/components/ui/primitives";
 import { StatusBadge } from "@/components/StatusBadge";
 import { Sheet } from "@/components/ui/sheet";
+import { SkeletonRows } from "@/components/ui/skeleton";
 import { fmtBytes } from "@/lib/utils";
 import type { DocumentDetail, Page, DocumentOut } from "@/types/api";
 
-interface UploadResult { id: number; name: string; status: "waiting" | "uploading" | "queued" | "duplicate" | "rejected"; note?: string }
+interface UploadResult { id: number; name: string; status: "waiting" | "uploading" | "uploaded" | "duplicate" | "rejected"; note?: string }
 type RowAction = "view" | "reindex" | "delete";
 const FAILED: Record<RowAction, string> = { view: "Couldn't open", reindex: "Couldn't reindex", delete: "Couldn't delete" };
 
@@ -41,7 +42,7 @@ export default function Documents() {
         continue;
       }
       set(id, "uploading");
-      try { await api.upload(f); set(id, "queued"); }
+      try { await api.upload(f); set(id, "uploaded"); }
       catch (e) { set(id, e instanceof ApiError && e.status === 409 ? "duplicate" : "rejected", (e as Error).message.replace(/^Duplicate document: i/, "I")); }
     }
     setUploading(false);
@@ -93,26 +94,27 @@ export default function Documents() {
           </Card>
         )}
         {error && <p role="alert" className="text-sm text-red-300">Couldn't load your documents: {error}</p>}
-        <Card className="overflow-x-auto">
-          {!data ? <Empty title={error ? "Documents unavailable" : "Loading documents…"} /> : data.items.length === 0 ? (
+        <Card className="relative scrollbar-thin overflow-x-auto">
+          {!data ? (error ? <Empty title="Documents unavailable" /> : <div className="p-4"><SkeletonRows label="Loading documents" className="h-12" /></div>) : data.items.length === 0 ? (
             <Empty icon={<FileText className="size-6" />} title="No documents yet">Upload a file to start asking questions about it.</Empty>
           ) : (
-            <table className="w-full text-sm">
-              <thead className="text-left text-xs text-muted-foreground">
-                <tr className="border-b border-border"><th className="px-4 py-2.5 font-medium">Name</th><th className="px-4 font-medium">Status</th><th className="px-4 font-medium">Chunks</th><th className="px-4 font-medium">Pages</th><th className="px-4 font-medium">Size</th><th className="px-4 font-medium">Uploaded</th><th /></tr>
+            <table className="block w-full text-sm md:table">
+              <thead className="hidden text-left md:table-header-group text-xs text-muted-foreground">
+                <tr className="border-b border-border"><th className="px-4 py-2.5 font-medium">Name</th><th className="px-4 font-medium">Status</th><th className="px-4 font-medium">Chunks</th><th className="px-4 font-medium">Pages</th><th className="px-4 font-medium">Size</th><th className="px-4 font-medium">Uploaded</th><th><span className="sr-only">Actions</span></th></tr>
               </thead>
-              <tbody>
+              <tbody className="block md:table-row-group">
                 {data?.items.map((d) => (
-                  <tr key={d.id} className="border-b border-border/60 last:border-0">
-                    <td className="px-4 py-2.5"><div className="font-medium">{d.filename}</div><div className="font-mono text-[10px] text-muted-foreground">{d.file_type.toUpperCase()} · {d.file_hash.slice(0, 12)}</div>
+                  <tr key={d.id} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 p-3 md:table-row md:p-0 border-b border-border/60 last:border-0">
+                    <td className="w-full min-w-0 md:w-auto md:px-4 md:py-2.5"><div className="break-words font-medium">{d.filename}</div><div className="font-mono text-[11px] text-muted-foreground">{d.file_type.toUpperCase()} · {d.file_hash.slice(0, 12)}</div>
+                      <div className="text-xs text-muted-foreground md:hidden">{d.total_chunks} {d.total_chunks === 1 ? "chunk" : "chunks"} · {fmtBytes(d.file_size)} · {new Date(d.created_at).toLocaleDateString()}</div>
                       {d.ingestion_error && <div className="mt-1 text-xs text-red-300">{d.ingestion_error}</div>}
                       {rowError[d.id] && <div role="alert" className="mt-1 text-xs text-red-300">{rowError[d.id]}</div>}</td>
-                    <td className="px-4"><StatusBadge status={d.ingestion_status} /></td>
-                    <td className="px-4 font-mono">{d.total_chunks}</td>
-                    <td className="px-4 font-mono">{d.total_pages ?? "—"}</td>
-                    <td className="px-4 font-mono text-xs">{fmtBytes(d.file_size)}</td>
-                    <td className="px-4 text-xs text-muted-foreground">{new Date(d.created_at).toLocaleString()}</td>
-                    <td className="px-4">
+                    <td className="md:px-4"><StatusBadge status={d.ingestion_status} /></td>
+                    <td className="hidden px-4 font-mono md:table-cell">{d.total_chunks}</td>
+                    <td className="hidden px-4 font-mono md:table-cell">{d.total_pages ?? "—"}</td>
+                    <td className="hidden px-4 font-mono text-xs md:table-cell">{fmtBytes(d.file_size)}</td>
+                    <td className="hidden px-4 text-xs text-muted-foreground md:table-cell">{new Date(d.created_at).toLocaleString()}</td>
+                    <td className="ml-auto md:px-4">
                       <div className="flex justify-end gap-1">
                         {actionButton(d, "view", "View", <Eye />, view)}
                         {actionButton(d, "reindex", "Reindex", <RefreshCw />, reindex)}
@@ -126,13 +128,13 @@ export default function Documents() {
           )}
         </Card>
       </div>
-      <Sheet open={!!detail} onOpenChange={(o) => !o && setDetail(null)} title={detail?.filename} subtitle={detail && `${detail.total_chunks} chunks · ${detail.file_type.toUpperCase()}`}>
+      <Sheet open={!!detail} onOpenChange={(o) => !o && setDetail(null)} title={detail?.filename} subtitle={detail && `${detail.total_chunks} ${detail.total_chunks === 1 ? "chunk" : "chunks"} · ${detail.file_type.toUpperCase()}`}>
         {detail && (
           <div className="space-y-3">
             <pre className="overflow-x-auto rounded-md border border-border bg-background p-3 font-mono text-[11px] text-muted-foreground">{JSON.stringify(detail.metadata, null, 2)}</pre>
             {detail.chunks.map((c) => (
               <div key={c.id} className="rounded-md border border-border p-3 text-xs leading-relaxed">
-                <div className="mb-1 font-mono text-[10px] text-muted-foreground">chunk {c.chunk_index + 1}{c.page_number ? ` · page ${c.page_number}` : ""} · {c.token_count} tokens{c.metadata.section ? ` · ${c.metadata.section}` : ""}</div>
+                <div className="mb-1 font-mono text-[11px] text-muted-foreground">chunk {c.chunk_index + 1}{c.page_number ? ` · page ${c.page_number}` : ""} · {c.token_count} tokens{c.metadata.section ? ` · ${c.metadata.section}` : ""}</div>
                 <p className="whitespace-pre-wrap">{c.content}</p>
               </div>
             ))}

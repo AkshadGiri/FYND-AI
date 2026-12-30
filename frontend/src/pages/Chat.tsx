@@ -1,13 +1,15 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { AlertTriangle, ArrowUp, Layers, Loader2, RotateCw, Square } from "lucide-react";
+import { AlertTriangle, ArrowUp, History, Layers, RotateCw, Square } from "lucide-react";
 import { api, streamChat } from "@/services/api";
 import { Button, Select, Badge } from "@/components/ui/primitives";
 import { StatusBadge } from "@/components/StatusBadge";
 import { AnswerView, SourceList } from "@/features/chat/AnswerView";
-import { ConversationList } from "@/features/chat/ConversationList";
+import { ConversationList, useConversations } from "@/features/chat/ConversationList";
+import { DocumentPicker, type Scope } from "@/features/chat/DocumentPicker";
 import { SourcePreview } from "@/features/chat/SourcePreview";
 import { InspectorPanel } from "@/features/inspector/InspectorPanel";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Sheet } from "@/components/ui/sheet";
 import { STRATEGY_LABEL, fmtMs } from "@/lib/utils";
 import type { Citation, Mode, RetrievalTrace, Validation } from "@/types/api";
@@ -22,6 +24,9 @@ export default function Chat() {
   const { id: urlId = null } = useParams();
   const navigate = useNavigate();
   const [historyVersion, setHistoryVersion] = useState(0);
+  const conversations = useConversations(historyVersion);
+  const [drawer, setDrawer] = useState(false);
+  const [scope, setScope] = useState<Scope>([]);
   const [convId, setConvId] = useState<string | null>(null);
   const [turns, setTurns] = useState<Turn[]>([]);
   const [q, setQ] = useState("");
@@ -99,6 +104,8 @@ export default function Chat() {
     setTurns((ts) => ts.map((t) => (running(t) ? { ...t, status: "stopped" } : t)));
   }
 
+  const deleted = (id: string) => { if (id === shown.current) newConversation(true); };
+
   /** Ask a question; `replaces` is the stopped or failed turn being retried. */
   async function ask(question: string, replaces?: string) {
     wanted.current++; // a conversation still loading must not replace this turn
@@ -110,7 +117,7 @@ export default function Chat() {
     setBusy(true); setLoadError(null); setEmpty(false);
     setTurns((ts) => [...ts.filter((t) => t.id !== replaces), { id, question, answer: "", status: "streaming", citations: [], validation: null, warning: null, trace: null, timings: {} }]);
     try {
-      await streamChat({ query: question, mode, conversation_id: convId }, {
+      await streamChat({ query: question, mode, conversation_id: convId, ...(scope.length ? { document_ids: scope.map((d) => d.id) } : {}) }, {
         onMeta: (m) => {
           if (ctrl.signal.aborted) return;
           setConvId(m.conversation_id);
@@ -135,18 +142,25 @@ export default function Chat() {
 
   return (
     <div className="flex h-full">
-      <ConversationList current={urlId} version={historyVersion} onNew={() => newConversation()}
-        onDeleted={(id) => { if (id === shown.current) newConversation(true); }} />
+      <div className="hidden w-64 shrink-0 flex-col border-r border-border lg:flex">
+        <ConversationList list={conversations} current={urlId} onNew={() => newConversation()} onDeleted={deleted} />
+      </div>
+      <Sheet open={drawer} onOpenChange={setDrawer} side="left" title="Conversations">
+        <ConversationList list={conversations} current={urlId} onNew={() => { setDrawer(false); newConversation(); }} onDeleted={deleted} onPick={() => setDrawer(false)} />
+      </Sheet>
 
       <div className="flex min-w-0 flex-1 flex-col">
+        <div className="flex items-center border-b border-border px-4 py-2 lg:hidden">
+          <Button variant="ghost" size="sm" className="-ml-2" onClick={() => setDrawer(true)}><History />Conversations</Button>
+        </div>
         <div className="scrollbar-thin flex-1 overflow-y-auto">
-          <div className="mx-auto max-w-3xl space-y-8 px-5 py-8">
+          <div className="mx-auto max-w-3xl space-y-8 px-4 py-6 sm:px-5 sm:py-8">
             {loadError && (
               <div role="alert" className="flex flex-wrap items-center gap-3 text-sm text-red-300">{loadError}
                 {urlId && <Button variant="outline" size="sm" onClick={() => openConversation(urlId)}><RotateCw />Try again</Button>}
               </div>
             )}
-            {loading && <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="size-4 animate-spin" />Loading conversation…</p>}
+            {loading && <div role="status" className="space-y-4"><span className="sr-only">Loading conversation</span><Skeleton className="ml-auto h-10 w-2/3" /><Skeleton className="h-40" /></div>}
             {empty && <p className="text-sm text-muted-foreground">No answers were saved in this conversation. Ask a question to continue it.</p>}
             {turns.length === 0 && !loading && !empty && !loadError && (
               <div className="pt-16 text-center">
@@ -162,7 +176,7 @@ export default function Chat() {
             {turns.map((t) => (
               <div key={t.id} className="space-y-3">
                 <div className="flex justify-end"><div className="max-w-[85%] rounded-lg bg-primary/15 px-4 py-2.5 text-sm">{t.question}</div></div>
-                <div className="rounded-lg border border-border bg-card p-5">
+                <div className="rounded-lg border border-border bg-card p-4 sm:p-5">
                   <div className="mb-3 flex flex-wrap items-center gap-2">
                     {t.status === "streaming" ? <Badge tone="primary">Generating…</Badge> : t.status !== "error" && <StatusBadge status={t.status} />}
                     {t.mode === "extractive" && <Badge>Extractive mode · no LLM configured</Badge>}
@@ -193,15 +207,18 @@ export default function Chat() {
           </div>
         </div>
         <div className="border-t border-border p-4">
-          <div className="mx-auto flex max-w-3xl items-end gap-2">
-            <Select value={mode} onChange={(e) => setMode(e.target.value as Mode)} aria-label="Retrieval mode" className="hidden sm:block">
+          <div className="mx-auto mb-2 flex max-w-3xl gap-2">
+            <Select value={mode} onChange={(e) => setMode(e.target.value as Mode)} aria-label="Retrieval mode" className="shrink-0">
               {Object.entries(STRATEGY_LABEL).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
             </Select>
-            <textarea value={q} onChange={(e) => setQ(e.target.value)} rows={1} placeholder="Ask a question about your documents…"
+            <DocumentPicker value={scope} onChange={setScope} />
+          </div>
+          <div className="mx-auto flex max-w-3xl items-end gap-2">
+            <textarea value={q} onChange={(e) => setQ(e.target.value)} rows={1} aria-label="Question" placeholder="Ask your documents…"
               onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } }}
-              className="max-h-40 min-h-9 flex-1 resize-none rounded-md border border-border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/50" />
-            {busy ? <Button size="icon" variant="outline" onClick={stop} aria-label="Stop"><Square /></Button>
-              : <Button size="icon" onClick={send} disabled={!q.trim() || loading} aria-label="Send"><ArrowUp /></Button>}
+              className="max-h-40 min-h-9 flex-1 resize-none rounded-md border border-border bg-background px-3 py-2 text-base focus:outline-none md:text-sm focus:ring-2 focus:ring-primary/50" />
+            {busy ? <Button size="icon" className="size-9" variant="outline" onClick={stop} aria-label="Stop"><Square /></Button>
+              : <Button size="icon" className="size-9" onClick={send} disabled={!q.trim() || loading} aria-label="Send"><ArrowUp /></Button>}
           </div>
         </div>
       </div>
