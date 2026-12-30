@@ -1,8 +1,8 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Navigate, useLocation, useNavigate } from "react-router-dom";
 import { Loader2, ShieldAlert } from "lucide-react";
 import { useAuth } from "@/lib/auth";
-import { api } from "@/services/api";
+import { useAuthConfig } from "@/hooks/useAuthConfig";
 import { Logo } from "@/components/Layout";
 import { Button, Card, Input } from "@/components/ui/primitives";
 
@@ -11,14 +11,13 @@ export default function Login() {
   const navigate = useNavigate();
   const from = (useLocation().state as { from?: string } | null)?.from ?? "/";
   const [mode, setMode] = useState<"login" | "signup">("login");
-  const [allowSignup, setAllowSignup] = useState(true);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => { api.authConfig().then((c) => setAllowSignup(c.allow_signup)).catch(() => {}); }, []);
+  const { allow_signup: allowSignup, password_min_length: minLength } = useAuthConfig();
 
   if (user) return <Navigate to={from} replace />;
 
@@ -56,8 +55,8 @@ export default function Login() {
               <Input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" autoFocus />
             </label>
             <label className="block space-y-1 text-xs">
-              <span className="text-muted-foreground">Password{signingUp && " (at least 10 characters)"}</span>
-              <Input type="password" required minLength={signingUp ? 10 : undefined} value={password}
+              <span className="text-muted-foreground">Password{signingUp && ` (at least ${minLength} characters)`}</span>
+              <Input type="password" required minLength={signingUp ? minLength : undefined} value={password}
                 onChange={(e) => setPassword(e.target.value)} autoComplete={signingUp ? "new-password" : "current-password"} />
             </label>
             {error && <p role="alert" className="text-xs text-red-300">{error}</p>}

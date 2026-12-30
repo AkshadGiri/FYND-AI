@@ -2,11 +2,13 @@ import { useState } from "react";
 import { CheckCircle2, Loader2, LogOut } from "lucide-react";
 import { api } from "@/services/api";
 import { useAuth } from "@/lib/auth";
+import { useAuthConfig } from "@/hooks/useAuthConfig";
 import { PageHeader } from "@/components/Layout";
 import { Button, Card, Input } from "@/components/ui/primitives";
 
 export default function Settings() {
   const { user, accept, logout } = useAuth();
+  const { password_min_length: minLength } = useAuthConfig();
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
   const [confirm, setConfirm] = useState("");
@@ -17,7 +19,7 @@ export default function Settings() {
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setError(null); setDone(false);
-    if (next.length < 10) return setError("New password must be at least 10 characters.");
+    if (next.length < minLength) return setError(`New password must be at least ${minLength} characters.`);
     if (next !== confirm) return setError("New passwords don't match.");
     if (next === current) return setError("New password must be different from the current one.");
     setBusy(true);
@@ -47,8 +49,8 @@ export default function Settings() {
               <Input type="password" required value={current} onChange={(e) => setCurrent(e.target.value)} autoComplete="current-password" />
             </label>
             <label className="block space-y-1 text-xs">
-              <span className="text-muted-foreground">New password (at least 10 characters)</span>
-              <Input type="password" required minLength={10} value={next} onChange={(e) => setNext(e.target.value)} autoComplete="new-password" />
+              <span className="text-muted-foreground">New password (at least {minLength} characters)</span>
+              <Input type="password" required minLength={minLength} value={next} onChange={(e) => setNext(e.target.value)} autoComplete="new-password" />
             </label>
             <label className="block space-y-1 text-xs">
               <span className="text-muted-foreground">Confirm new password</span>

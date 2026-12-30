@@ -8,6 +8,9 @@ export interface DocumentOut {
   total_chunks: number; total_pages: number | null; metadata: Record<string, unknown>;
   created_at: string; updated_at: string;
 }
+export interface UploadLimits {
+  max_upload_mb: number; allowed_types: string[]; documents_used: number; max_documents: number | null; bytes_used: number; max_bytes: number | null;
+}
 export interface ChunkOut { id: string; chunk_index: number; content: string; page_number: number | null; token_count: number; metadata: Record<string, unknown> }
 export interface DocumentDetail extends DocumentOut { chunks: ChunkOut[] }
 
@@ -22,7 +25,8 @@ export interface FusedChunk extends ChunkBase {
   sources: string[];
 }
 export interface RetrievalTrace {
-  query: string; mode: Mode; config: Record<string, unknown>;
+  /** What was searched for; `original_query` is what the user typed when a follow-up was rewritten. */
+  query: string; original_query?: string | null; rewrite?: "llm" | "key_terms" | null; mode: Mode; config: Record<string, unknown>;
   vector_results: ScoredChunk[]; bm25_results: ScoredChunk[]; fused_results: FusedChunk[];
   reranked_results: FusedChunk[]; final_context: FusedChunk[]; timings_ms: Record<string, number>;
 }
@@ -60,6 +64,7 @@ export interface RunMetrics {
   ragas: { status: string; reason?: string | null } & Record<string, unknown>;
   corpus: { documents: number; chunks: number };
   questions: number;
+  follow_ups?: { status: string; reason?: string; method?: string; cases?: number; without_context?: MetricAgg; with_context?: MetricAgg };
   dataset_warnings: Record<string, string[]>;
 }
 export interface EvaluationRun {
@@ -86,6 +91,7 @@ export interface User {
   id: string; email: string; name: string | null; role: "user" | "admin"; is_active: boolean;
   created_at: string; last_login_at: string | null;
 }
+export interface AuthConfig { allow_signup: boolean; password_min_length?: number }
 export interface AuthResult { token: string; user: User }
 export interface AdminUser extends User { documents: number; conversations: number; questions: number; last_activity_at: string | null }
 export interface AdminStats {

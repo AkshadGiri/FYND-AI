@@ -58,7 +58,7 @@ export default function Dashboard() {
         )}
         {s?.is_admin && <>
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <Tile label={`Precision@${k} · ${best ? STRATEGY_LABEL[ev?.retrieval?.hybrid_rerank ? "hybrid_rerank" : "hybrid"] : ""}`} value={fmt(best?.[`precision@${k}`] as number)} />
+          <Tile label={`Precision@${k}${best ? ` · ${STRATEGY_LABEL[ev?.retrieval?.hybrid_rerank ? "hybrid_rerank" : "hybrid"]}` : ""}`} value={fmt(best?.[`precision@${k}`] as number)} />
           <Tile label={`Recall@${k}`} value={fmt(best?.[`recall@${k}`] as number)} />
           <Tile label="Faithfulness (RAGAS)" value={ragas?.status === "completed" ? fmt(ragas.faithfulness as number) : "—"}
             hint={ragas && ragas.status !== "completed" ? `Not measured: ${ragas.reason ?? ragas.status}` : undefined} />

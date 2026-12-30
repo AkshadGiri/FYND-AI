@@ -58,7 +58,13 @@ export function InspectorPanel({ trace }: { trace: RetrievalTrace | null }) {
     <div className="space-y-4">
       <div className="rounded-md border border-border bg-background p-3">
         <div className="text-[10px] uppercase tracking-wide text-muted-foreground">Original query</div>
-        <div className="mt-1 text-sm">{trace.query}</div>
+        <div className="mt-1 text-sm">{trace.original_query ?? trace.query}</div>
+        {trace.rewrite && <>
+          <div className="mt-3 text-[10px] uppercase tracking-wide text-muted-foreground">
+            Rewritten query · {trace.rewrite === "llm" ? "by the LLM, from the conversation" : "key terms added from the previous question"}
+          </div>
+          <div className="mt-1 text-sm">{trace.query}</div>
+        </>}
         <div className="mt-2 flex flex-wrap gap-2 text-[11px] text-muted-foreground">
           <Badge tone="primary">{STRATEGY_LABEL[trace.mode]}</Badge>
           {Object.entries(t).map(([k, v]) => <span key={k} className="font-mono">{k.replace(/_/g, " ")}: {fmtMs(v)}</span>)}

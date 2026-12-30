@@ -25,7 +25,7 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
           <Route element={<RequireAuth />}>
             <Route element={<Layout />}>
               <Route index element={<Dashboard />} />
-              <Route path="chat" element={<Chat />} />
+              <Route path="chat/:id?" element={<Chat />} />
               <Route path="inspector" element={<Inspector />} />
               <Route path="documents" element={<Documents />} />
               <Route path="settings" element={<Settings />} />

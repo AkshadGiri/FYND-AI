@@ -3,8 +3,8 @@ import { AlertTriangle, CheckCircle2, CircleSlash, ShieldAlert, Loader2 } from "
 import { Badge } from "./ui/primitives";
 
 const MAP: Record<string, { tone: "good" | "warn" | "bad" | "neutral" | "primary"; label: string; icon: React.ReactElement }> = {
-  verified: { tone: "good", label: "Citations verified", icon: <CheckCircle2 /> },
-  partially_verified: { tone: "warn", label: "Partially verified", icon: <AlertTriangle /> },
+  verified: { tone: "good", label: "Citations match sources", icon: <CheckCircle2 /> },
+  partially_verified: { tone: "warn", label: "Some citations don't match", icon: <AlertTriangle /> },
   failed: { tone: "bad", label: "Validation failed", icon: <ShieldAlert /> },
   insufficient_evidence: { tone: "neutral", label: "Insufficient evidence", icon: <CircleSlash /> },
   validating: { tone: "primary", label: "Validating citations", icon: <Loader2 className="animate-spin" /> },
@@ -15,6 +15,11 @@ const MAP: Record<string, { tone: "good" | "warn" | "bad" | "neutral" | "primary
   running: { tone: "primary", label: "Running", icon: <Loader2 className="animate-spin" /> },
   completed: { tone: "good", label: "Completed", icon: <CheckCircle2 /> },
   skipped: { tone: "neutral", label: "Skipped", icon: <CircleSlash /> },
+  queued: { tone: "good", label: "Queued", icon: <CheckCircle2 /> },
+  uploading: { tone: "primary", label: "Uploading", icon: <Loader2 className="animate-spin" /> },
+  waiting: { tone: "neutral", label: "Waiting", icon: <Loader2 /> },
+  duplicate: { tone: "warn", label: "Duplicate", icon: <CircleSlash /> },
+  rejected: { tone: "bad", label: "Rejected", icon: <ShieldAlert /> },
   error: { tone: "bad", label: "Error", icon: <ShieldAlert /> },
 };
 

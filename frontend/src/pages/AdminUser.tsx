@@ -6,11 +6,14 @@ import { useAsync } from "@/hooks/useAsync";
 import { PageHeader } from "@/components/Layout";
 import { StatusBadge } from "@/components/StatusBadge";
 import { Badge, Button, Card, CardContent, CardHeader, CardTitle, Empty } from "@/components/ui/primitives";
+import { AnswerView } from "@/features/chat/AnswerView";
+import { SourcePreview } from "@/features/chat/SourcePreview";
 import { cn, fmtBytes } from "@/lib/utils";
-import type { ConversationOut } from "@/types/api";
+import type { Citation, ConversationOut } from "@/types/api";
 
 function Conversation({ c }: { c: ConversationOut }) {
   const [open, setOpen] = useState(false);
+  const [cite, setCite] = useState<Citation | null>(null);
   const questions = c.messages.filter((m) => m.role === "user").length;
   return (
     <div className="rounded-md border border-border">
@@ -27,7 +30,8 @@ function Conversation({ c }: { c: ConversationOut }) {
                 {m.role === "user" ? <UserIcon className="size-3.5" /> : <Bot className="size-3.5" />}
               </div>
               <div className="min-w-0 flex-1">
-                <div className="whitespace-pre-wrap break-words">{m.content}</div>
+                {m.role === "user" ? <div className="whitespace-pre-wrap break-words">{m.content}</div>
+                  : <AnswerView text={m.content} citations={m.citations} validation={m.validation} onCite={setCite} className="text-sm" />}
                 {m.role === "assistant" && (
                   <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                     <StatusBadge status={m.validation_status} />
@@ -39,6 +43,7 @@ function Conversation({ c }: { c: ConversationOut }) {
           ))}
         </div>
       )}
+      <SourcePreview citation={cite} onClose={() => setCite(null)} />
     </div>
   );
 }

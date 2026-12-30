@@ -1,51 +1,32 @@
+import { useMemo } from "react";
 import type { Citation, Validation } from "@/types/api";
 import { PARA_STATUS } from "@/components/StatusBadge";
+import { Markdown } from "@/features/chat/Markdown";
+import { answerUnits } from "@/features/chat/paragraphs";
 import { cn } from "@/lib/utils";
 
-/** Renders an answer paragraph-by-paragraph with clickable [n] citations and a per-paragraph validation marker. */
-export function AnswerView({ text, citations, validation, onCite }: {
-  text: string; citations: Citation[]; validation?: Validation | null; onCite: (c: Citation) => void;
+/** Renders an answer paragraph by paragraph, with clickable [n] citations and a validation marker on each. */
+export function AnswerView({ text, citations, validation, onCite, className }: {
+  text: string; citations: Citation[]; validation?: Validation | null; onCite: (c: Citation) => void; className?: string;
 }) {
-  const byId = new Map(citations.map((c) => [c.id, c]));
-  const paras = validation?.paragraphs?.length ? validation.paragraphs.map((p) => ({ text: p.text, v: p })) : text.split(/\n\s*\n/).filter(Boolean).map((t) => ({ text: t, v: null }));
+  const cites = useMemo(() => new Map(citations.map((c) => [c.id, c])), [citations]);
+  const units = useMemo(() => answerUnits(text, validation?.paragraphs), [text, validation]);
   return (
-    <div className="space-y-3 text-[15px] leading-relaxed">
-      {paras.map((p, i) => {
-        const st = p.v ? PARA_STATUS[p.v.status] : null;
+    <div className={cn("text-[15px] leading-relaxed", className)}>
+      {units.map((u, i) => {
+        const st = u.v && PARA_STATUS[u.v.status];
         return (
-          <div key={i} className="group relative pl-4">
+          <div key={i} className={cn("relative pl-4", i > 0 && (u.item ? "mt-1" : "mt-3"))}>
             {st && (
-              <span title={`${st.label}${p.v?.support_score != null ? ` · support ${p.v.support_score.toFixed(2)}` : ""}${p.v?.issues.length ? ` · ${p.v.issues.join("; ")}` : ""}`}
-                className={cn("absolute left-0 top-2 h-[calc(100%-0.75rem)] w-[3px] rounded-full", st.cls)} />
+              <span title={`${st.label}${u.v?.support_score != null ? ` · support ${u.v.support_score.toFixed(2)}` : ""}${u.v?.issues.length ? ` · ${u.v.issues.join("; ")}` : ""}`}
+                className={cn("absolute bottom-0.5 left-0 top-0.5 w-[3px] rounded-full", st.cls)} />
             )}
-            <p className={cn(/^\s*[-*•]\s/.test(p.text) && "pl-1")}>{renderInline(p.text, byId, onCite)}</p>
+            <Markdown text={u.text} cites={cites} onCite={onCite} />
           </div>
         );
       })}
     </div>
   );
-}
-
-function renderInline(text: string, byId: Map<number, Citation>, onCite: (c: Citation) => void) {
-  const parts = text.split(/(\[\d+(?:\s*,\s*\d+)*\]|\*\*[^*]+\*\*)/g);
-  return parts.map((part, i) => {
-    const m = /^\[(\d+(?:\s*,\s*\d+)*)\]$/.exec(part);
-    if (m) {
-      return m[1].split(/\s*,\s*/).map((n) => {
-        const c = byId.get(Number(n));
-        return c ? (
-          <button key={`${i}-${n}`} onClick={() => onCite(c)} title={`${c.document_name}${c.page_number ? ` — page ${c.page_number}` : ""}`}
-            className="mx-0.5 inline-flex h-[18px] min-w-[18px] -translate-y-px items-center justify-center rounded bg-primary/15 px-1 align-middle font-mono text-[11px] font-semibold text-primary hover:bg-primary/30">
-            {n}
-          </button>
-        ) : (
-          <span key={`${i}-${n}`} title="Invalid citation: not in retrieved context" className="mx-0.5 rounded bg-red-500/20 px-1 font-mono text-[11px] text-red-300 line-through">{n}</span>
-        );
-      });
-    }
-    if (part.startsWith("**") && part.endsWith("**")) return <strong key={i}>{part.slice(2, -2)}</strong>;
-    return <span key={i}>{part.replace(/^#{1,6}\s+/, "")}</span>;
-  });
 }
 
 export function SourceList({ citations, onCite }: { citations: Citation[]; onCite: (c: Citation) => void }) {

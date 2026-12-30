@@ -1,14 +1,15 @@
 import { useEffect, useRef, useState } from "react";
-import { AlertTriangle, ArrowUp, Layers, Plus, RotateCw, Square } from "lucide-react";
+import { useNavigate, useParams } from "react-router-dom";
+import { AlertTriangle, ArrowUp, Layers, Loader2, RotateCw, Square } from "lucide-react";
 import { api, streamChat } from "@/services/api";
-import { useAsync } from "@/hooks/useAsync";
 import { Button, Select, Badge } from "@/components/ui/primitives";
 import { StatusBadge } from "@/components/StatusBadge";
 import { AnswerView, SourceList } from "@/features/chat/AnswerView";
+import { ConversationList } from "@/features/chat/ConversationList";
 import { SourcePreview } from "@/features/chat/SourcePreview";
 import { InspectorPanel } from "@/features/inspector/InspectorPanel";
 import { Sheet } from "@/components/ui/sheet";
-import { STRATEGY_LABEL, cn, fmtMs } from "@/lib/utils";
+import { STRATEGY_LABEL, fmtMs } from "@/lib/utils";
 import type { Citation, Mode, RetrievalTrace, Validation } from "@/types/api";
 
 interface Turn {
@@ -18,7 +19,9 @@ interface Turn {
 }
 
 export default function Chat() {
-  const history = useAsync(() => api.history(), []);
+  const { id: urlId = null } = useParams();
+  const navigate = useNavigate();
+  const [historyVersion, setHistoryVersion] = useState(0);
   const [convId, setConvId] = useState<string | null>(null);
   const [turns, setTurns] = useState<Turn[]>([]);
   const [q, setQ] = useState("");
@@ -29,6 +32,9 @@ export default function Chat() {
   const abort = useRef<AbortController | null>(null);
   const bottom = useRef<HTMLDivElement>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [empty, setEmpty] = useState(false); // an existing conversation without any saved answer
+  const shown = useRef<string | null>(null); // the conversation on screen; the URL follows it or tells it to change
   const wanted = useRef(0); // bumped on every navigation, so a slower earlier load can't win
   const nextId = useRef(0);
   const newId = () => `t${nextId.current++}`;
@@ -36,33 +42,44 @@ export default function Chat() {
   // Block body on purpose: scrollIntoView returns a Promise in newer browsers, and React would call it as cleanup.
   useEffect(() => { bottom.current?.scrollIntoView({ behavior: "smooth" }); }, [turns]);
   useEffect(() => { return () => { abort.current?.abort(); }; }, []);
+  // Links, Back, Forward and a refresh change the URL first. A new conversation's own id is already `shown`.
+  useEffect(() => {
+    if (urlId === shown.current) return;
+    if (urlId) openConversation(urlId); else leave();
+  }, [urlId]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  /** Leave the current conversation: end its stream, whose later events are then ignored. */
+  /** Leave the current conversation and empty the page. Its stream ends and any later events are ignored. */
   function leave() {
     abort.current?.abort();
     abort.current = null;
-    setBusy(false); setLoadError(null);
+    shown.current = null;
+    setBusy(false); setLoadError(null); setLoading(false); setEmpty(false); setConvId(null); setTurns([]);
     return ++wanted.current;
   }
 
-  function newConversation() { leave(); setConvId(null); setTurns([]); }
+  function newConversation(replace = false) {
+    leave();
+    if (urlId) navigate("/chat", { replace });
+  }
 
   async function openConversation(id: string) {
     const ticket = leave();
+    shown.current = id;
+    setLoading(true);
     let page;
     try { page = await api.conversation(id); }
-    catch (e) { if (ticket === wanted.current) setLoadError(`Couldn't open that conversation: ${(e as Error).message}`); return; }
+    catch (e) { if (ticket === wanted.current) { setLoading(false); setLoadError(`Couldn't open that conversation: ${(e as Error).message}`); } return; }
     if (ticket !== wanted.current) return;
     const msgs = page.items[0]?.messages ?? [];
     const t: Turn[] = [];
     for (let i = 0; i < msgs.length; i++) {
       if (msgs[i].role !== "user") continue;
-      const a = msgs[i + 1];
-      t.push({ id: newId(), question: msgs[i].content, answer: a?.content ?? "", status: a?.validation_status ?? "", citations: a?.citations ?? [],
+      const a = msgs[i + 1]?.role === "assistant" ? msgs[i + 1] : undefined;
+      t.push({ id: newId(), question: msgs[i].content, answer: a?.content ?? "", status: a ? a.validation_status ?? "" : "stopped", citations: a?.citations ?? [],
         validation: a?.validation ?? null, warning: (a?.validation?.warning as string) ?? null, trace: a?.trace ?? null,
         timings: { retrieval_total: a?.retrieval_latency_ms ?? 0, llm_generation: a?.generation_latency_ms ?? 0 }, mode: a?.validation?.generation_mode });
     }
-    setConvId(id); setTurns(t);
+    setConvId(id); setTurns(t); setLoading(false); setEmpty(!t.length);
   }
 
   const patchTurn = (id: string, fn: (t: Turn) => Turn) => setTurns((ts) => ts.map((t) => (t.id === id ? fn(t) : t)));
@@ -70,7 +87,7 @@ export default function Chat() {
 
   function send() {
     const question = q.trim();
-    if (!question || busy) return;
+    if (!question || busy || loading) return;
     setQ("");
     ask(question);
   }
@@ -90,11 +107,16 @@ export default function Chat() {
     abort.current = ctrl;
     // Events already in flight when the stream is aborted are dropped.
     const patch = (fn: (t: Turn) => Turn) => { if (!ctrl.signal.aborted) patchTurn(id, fn); };
-    setBusy(true); setLoadError(null);
+    setBusy(true); setLoadError(null); setEmpty(false);
     setTurns((ts) => [...ts.filter((t) => t.id !== replaces), { id, question, answer: "", status: "streaming", citations: [], validation: null, warning: null, trace: null, timings: {} }]);
     try {
       await streamChat({ query: question, mode, conversation_id: convId }, {
-        onMeta: (m) => { if (!ctrl.signal.aborted) setConvId(m.conversation_id); },
+        onMeta: (m) => {
+          if (ctrl.signal.aborted) return;
+          setConvId(m.conversation_id);
+          shown.current = m.conversation_id; // set before the URL changes, so the running answer is left alone
+          if (m.conversation_id !== urlId) navigate(`/chat/${m.conversation_id}`, { replace: true });
+        },
         onRetrieval: (trace) => patch((t) => ({ ...t, trace })),
         onSources: (citations) => patch((t) => ({ ...t, citations })),
         onToken: (d) => patch((t) => ({ ...t, answer: t.answer + d })),
@@ -107,29 +129,26 @@ export default function Chat() {
       patch((t) => ({ ...t, status: "error", error: (e as Error).message }));
     } finally {
       if (abort.current === ctrl) { abort.current = null; setBusy(false); } // else a newer stream owns the busy state
-      history.reload();
+      setHistoryVersion((v) => v + 1);
     }
   }
 
   return (
     <div className="flex h-full">
-      <div className="hidden w-64 shrink-0 flex-col border-r border-border lg:flex">
-        <div className="p-3"><Button variant="outline" className="w-full" onClick={newConversation}><Plus />New conversation</Button></div>
-        <div className="scrollbar-thin flex-1 space-y-0.5 overflow-y-auto px-2 pb-3">
-          {history.data?.items.map((c) => (
-            <button key={c.id} onClick={() => openConversation(c.id)}
-              className={cn("w-full truncate rounded px-2.5 py-2 text-left text-xs", c.id === convId ? "bg-muted text-foreground" : "text-muted-foreground hover:bg-muted/60")}>
-              {c.title ?? "Untitled"}
-            </button>
-          ))}
-        </div>
-      </div>
+      <ConversationList current={urlId} version={historyVersion} onNew={() => newConversation()}
+        onDeleted={(id) => { if (id === shown.current) newConversation(true); }} />
 
       <div className="flex min-w-0 flex-1 flex-col">
         <div className="scrollbar-thin flex-1 overflow-y-auto">
           <div className="mx-auto max-w-3xl space-y-8 px-5 py-8">
-            {loadError && <p role="alert" className="text-sm text-red-300">{loadError}</p>}
-            {turns.length === 0 && (
+            {loadError && (
+              <div role="alert" className="flex flex-wrap items-center gap-3 text-sm text-red-300">{loadError}
+                {urlId && <Button variant="outline" size="sm" onClick={() => openConversation(urlId)}><RotateCw />Try again</Button>}
+              </div>
+            )}
+            {loading && <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="size-4 animate-spin" />Loading conversation…</p>}
+            {empty && <p className="text-sm text-muted-foreground">No answers were saved in this conversation. Ask a question to continue it.</p>}
+            {turns.length === 0 && !loading && !empty && !loadError && (
               <div className="pt-16 text-center">
                 <h2 className="text-xl font-semibold">Ask your documents</h2>
                 <p className="mt-2 text-sm text-muted-foreground">Every factual paragraph is cited and independently validated against the retrieved passages.</p>
@@ -155,9 +174,10 @@ export default function Chat() {
                     </span>
                   </div>
                   {t.error ? <p className="text-sm text-red-300">{t.error}</p> :
-                    running(t) ? <p className="whitespace-pre-wrap text-[15px] leading-relaxed text-muted-foreground">{t.answer || "Retrieving evidence…"}</p> :
+                    running(t) ? (t.answer ? <AnswerView text={t.answer} citations={t.citations} onCite={setCite} className="text-muted-foreground" />
+                      : <p className="text-[15px] text-muted-foreground">Retrieving evidence…</p>) :
                     t.status === "stopped" ? (t.answer ? <>
-                      <p className="whitespace-pre-wrap text-[15px] leading-relaxed text-muted-foreground">{t.answer}</p>
+                      <AnswerView text={t.answer} citations={t.citations} onCite={setCite} className="text-muted-foreground" />
                       <p className="mt-3 flex gap-2 text-xs text-amber-200"><AlertTriangle className="size-4 shrink-0" />Partial answer. Its citations were not validated.</p>
                     </> : <p className="text-sm text-muted-foreground">Stopped before an answer was written.</p>) :
                     <AnswerView text={t.answer} citations={t.citations} validation={t.validation} onCite={setCite} />}
@@ -181,7 +201,7 @@ export default function Chat() {
               onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } }}
               className="max-h-40 min-h-9 flex-1 resize-none rounded-md border border-border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/50" />
             {busy ? <Button size="icon" variant="outline" onClick={stop} aria-label="Stop"><Square /></Button>
-              : <Button size="icon" onClick={send} disabled={!q.trim()} aria-label="Send"><ArrowUp /></Button>}
+              : <Button size="icon" onClick={send} disabled={!q.trim() || loading} aria-label="Send"><ArrowUp /></Button>}
           </div>
         </div>
       </div>

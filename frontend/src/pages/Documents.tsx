@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
-import { FileText, RefreshCw, Trash2, Upload, Eye } from "lucide-react";
-import { api } from "@/services/api";
+import { Eye, FileText, Loader2, RefreshCw, Trash2, Upload, X } from "lucide-react";
+import { api, ApiError } from "@/services/api";
 import { useAsync } from "@/hooks/useAsync";
 import { PageHeader } from "@/components/Layout";
 import { Button, Card, Empty } from "@/components/ui/primitives";
@@ -9,40 +9,93 @@ import { Sheet } from "@/components/ui/sheet";
 import { fmtBytes } from "@/lib/utils";
 import type { DocumentDetail, Page, DocumentOut } from "@/types/api";
 
-const busy = (p: Page<DocumentOut>) => p.items.some((d) => d.ingestion_status === "pending" || d.ingestion_status === "processing");
+interface UploadResult { id: number; name: string; status: "waiting" | "uploading" | "queued" | "duplicate" | "rejected"; note?: string }
+type RowAction = "view" | "reindex" | "delete";
+const FAILED: Record<RowAction, string> = { view: "Couldn't open", reindex: "Couldn't reindex", delete: "Couldn't delete" };
+
+const ingesting = (d: DocumentOut) => d.ingestion_status === "pending" || d.ingestion_status === "processing";
+const busy = (p: Page<DocumentOut>) => p.items.some(ingesting);
 
 export default function Documents() {
   const { data, reload, error } = useAsync(() => api.documents(), [], busy, 1500);
-  const [msg, setMsg] = useState<{ tone: "ok" | "err"; text: string } | null>(null);
+  const limits = useAsync(() => api.limits(), []);
+  const [results, setResults] = useState<UploadResult[]>([]);
+  const [uploading, setUploading] = useState(false);
+  const [acting, setActing] = useState<Record<string, RowAction | undefined>>({});
+  const [rowError, setRowError] = useState<Record<string, string | undefined>>({});
   const [detail, setDetail] = useState<DocumentDetail | null>(null);
   const [drag, setDrag] = useState(false);
   const input = useRef<HTMLInputElement>(null);
 
-  async function uploadFiles(files: FileList | null) {
-    if (!files) return;
-    for (const f of Array.from(files)) {
-      try { await api.upload(f); setMsg({ tone: "ok", text: `${f.name}: queued for ingestion` }); }
-      catch (e) { setMsg({ tone: "err", text: `${f.name}: ${(e as Error).message}` }); }
+  const l = limits.data;
+
+  async function uploadFiles(list: FileList | null) {
+    const files = Array.from(list ?? []);
+    if (!files.length || uploading) return;
+    setUploading(true);
+    setResults(files.map((f, id) => ({ id, name: f.name, status: "waiting" })));
+    const set = (id: number, status: UploadResult["status"], note?: string) => setResults((rs) => rs.map((r) => (r.id === id ? { ...r, status, note } : r)));
+    for (const [id, f] of files.entries()) {
+      if (l && f.size > l.max_upload_mb * 1024 * 1024) { // no point in sending what the server will refuse
+        set(id, "rejected", `The file is ${fmtBytes(f.size)}; the limit is ${l.max_upload_mb} MB.`);
+        continue;
+      }
+      set(id, "uploading");
+      try { await api.upload(f); set(id, "queued"); }
+      catch (e) { set(id, e instanceof ApiError && e.status === 409 ? "duplicate" : "rejected", (e as Error).message.replace(/^Duplicate document: i/, "I")); }
     }
-    reload();
+    setUploading(false);
+    reload(); limits.reload();
   }
+
+  async function act(d: DocumentOut, action: RowAction, run: () => Promise<void>) {
+    setActing((a) => ({ ...a, [d.id]: action })); setRowError((e) => ({ ...e, [d.id]: undefined }));
+    try { await run(); }
+    catch (e) { setRowError((x) => ({ ...x, [d.id]: `${FAILED[action]} ${d.filename}: ${(e as Error).message}` })); }
+    finally { setActing((a) => ({ ...a, [d.id]: undefined })); }
+  }
+  const view = (d: DocumentOut) => act(d, "view", async () => setDetail(await api.document(d.id)));
+  const reindex = (d: DocumentOut) => act(d, "reindex", async () => { await api.reindex(d.id); await reload(); });
+  const remove = (d: DocumentOut) => {
+    if (!confirm(`Delete ${d.filename}? Its text is removed from every index and can't be recovered.`)) return;
+    act(d, "delete", async () => { await api.deleteDocument(d.id); await reload(); limits.reload(); });
+  };
+
+  const actionButton = (d: DocumentOut, action: RowAction, label: string, icon: React.ReactNode, run: (d: DocumentOut) => void) => (
+    <Button size="icon" variant="ghost" title={label} aria-label={`${label} ${d.filename}`} onClick={() => run(d)}
+      disabled={!!acting[d.id] || (action === "reindex" && ingesting(d))}>{acting[d.id] === action ? <Loader2 className="animate-spin" /> : icon}</Button>
+  );
 
   return (
     <div>
       <PageHeader title="Documents" description="PDF, DOCX, TXT and Markdown. Parsed, chunked, embedded into Qdrant and indexed in BM25."
-        actions={<Button onClick={() => input.current?.click()}><Upload />Upload</Button>} />
+        actions={<Button disabled={uploading} onClick={() => input.current?.click()}>{uploading ? <><Loader2 className="animate-spin" />Uploading…</> : <><Upload />Upload</>}</Button>} />
       <div className="space-y-4 p-6">
-        <input ref={input} type="file" multiple hidden accept=".pdf,.docx,.txt,.md,.markdown" onChange={(e) => { uploadFiles(e.target.files); e.target.value = ""; }} />
+        <input ref={input} type="file" multiple hidden accept={l ? [...l.allowed_types.map((x) => `.${x}`), ".markdown"].join(",") : undefined} onChange={(e) => { uploadFiles(e.target.files); e.target.value = ""; }} />
         <div onDragOver={(e) => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)}
           onDrop={(e) => { e.preventDefault(); setDrag(false); uploadFiles(e.dataTransfer.files); }}
           className={`rounded-lg border border-dashed p-6 text-center text-sm transition-colors ${drag ? "border-primary bg-primary/5" : "border-border text-muted-foreground"}`}>
-          Drop files here · max size enforced server-side · duplicates detected by SHA-256
+          <p>{uploading ? "Uploading. You can drop more files when this finishes." : "Drop files here"}</p>
+          {l && <p className="mt-1 text-xs">{l.allowed_types.map((x) => x.toUpperCase()).join(", ")} · up to {l.max_upload_mb} MB per file</p>}
+          {l && l.max_documents != null && <p className="mt-1 text-xs">{l.documents_used} of {l.max_documents} documents{l.max_bytes != null && ` · ${fmtBytes(l.bytes_used)} of ${fmtBytes(l.max_bytes)}`} used</p>}
         </div>
-        {msg && <p className={`text-sm ${msg.tone === "ok" ? "text-emerald-300" : "text-red-300"}`}>{msg.text}</p>}
-        {error && <p className="text-sm text-red-300">{error}</p>}
+        {results.length > 0 && (
+          <Card className="flex items-start gap-2 p-3">
+            <ul aria-label="Upload results" aria-live="polite" className="min-w-0 flex-1 space-y-1.5">
+              {results.map((r) => (
+                <li key={r.id} className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm">
+                  <span className="min-w-0 truncate font-medium">{r.name}</span><StatusBadge status={r.status} />
+                  {r.note && <span className="text-xs text-muted-foreground">{r.note}</span>}
+                </li>
+              ))}
+            </ul>
+            {!uploading && <Button size="icon" variant="ghost" aria-label="Clear upload results" onClick={() => setResults([])}><X /></Button>}
+          </Card>
+        )}
+        {error && <p role="alert" className="text-sm text-red-300">Couldn't load your documents: {error}</p>}
         <Card className="overflow-x-auto">
-          {data && data.items.length === 0 ? (
-            <Empty icon={<FileText className="size-6" />} title="No documents yet">Upload files, or run <code className="font-mono text-xs">python -m app.cli seed</code> to load the sample corpus.</Empty>
+          {!data ? <Empty title={error ? "Documents unavailable" : "Loading documents…"} /> : data.items.length === 0 ? (
+            <Empty icon={<FileText className="size-6" />} title="No documents yet">Upload a file to start asking questions about it.</Empty>
           ) : (
             <table className="w-full text-sm">
               <thead className="text-left text-xs text-muted-foreground">
@@ -52,7 +105,8 @@ export default function Documents() {
                 {data?.items.map((d) => (
                   <tr key={d.id} className="border-b border-border/60 last:border-0">
                     <td className="px-4 py-2.5"><div className="font-medium">{d.filename}</div><div className="font-mono text-[10px] text-muted-foreground">{d.file_type.toUpperCase()} · {d.file_hash.slice(0, 12)}</div>
-                      {d.ingestion_error && <div className="mt-1 text-xs text-red-300">{d.ingestion_error}</div>}</td>
+                      {d.ingestion_error && <div className="mt-1 text-xs text-red-300">{d.ingestion_error}</div>}
+                      {rowError[d.id] && <div role="alert" className="mt-1 text-xs text-red-300">{rowError[d.id]}</div>}</td>
                     <td className="px-4"><StatusBadge status={d.ingestion_status} /></td>
                     <td className="px-4 font-mono">{d.total_chunks}</td>
                     <td className="px-4 font-mono">{d.total_pages ?? "—"}</td>
@@ -60,9 +114,9 @@ export default function Documents() {
                     <td className="px-4 text-xs text-muted-foreground">{new Date(d.created_at).toLocaleString()}</td>
                     <td className="px-4">
                       <div className="flex justify-end gap-1">
-                        <Button size="icon" variant="ghost" title="Inspect" onClick={async () => setDetail(await api.document(d.id))}><Eye /></Button>
-                        <Button size="icon" variant="ghost" title="Reindex" onClick={async () => { await api.reindex(d.id); reload(); }}><RefreshCw /></Button>
-                        <Button size="icon" variant="ghost" title="Delete" onClick={async () => { if (confirm(`Delete ${d.filename} from all indexes?`)) { await api.deleteDocument(d.id); reload(); } }}><Trash2 /></Button>
+                        {actionButton(d, "view", "View", <Eye />, view)}
+                        {actionButton(d, "reindex", "Reindex", <RefreshCw />, reindex)}
+                        {actionButton(d, "delete", "Delete", <Trash2 />, remove)}
                       </div>
                     </td>
                   </tr>

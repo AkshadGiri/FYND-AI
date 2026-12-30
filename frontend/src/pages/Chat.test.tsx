@@ -1,9 +1,18 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { MemoryRouter, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import Chat from "./Chat";
 import { api, streamChat, type StreamHandlers } from "@/services/api";
 import type { ChatFinal, ConversationOut } from "@/types/api";
 
 vi.mock("@/services/api", async (orig) => ({ ...(await orig<typeof import("@/services/api")>()), streamChat: vi.fn() }));
+
+function Probe() {
+  const nav = useNavigate();
+  return <><output aria-label="path">{useLocation().pathname}</output><button onClick={() => nav(-1)}>browser back</button></>;
+}
+const renderChat = (at = "/chat") => render(
+  <MemoryRouter initialEntries={["/before", at]} initialIndex={1}><Probe /><Routes><Route path="/before" element="before" /><Route path="/chat/:id?" element={<Chat />} /></Routes></MemoryRouter>);
+const path = () => screen.getByLabelText("path").textContent;
 
 interface Call { body: Record<string, unknown>; h: StreamHandlers; signal: AbortSignal; end: () => void }
 let calls: Call[];
@@ -37,7 +46,7 @@ async function ask(text: string) {
 
 it("survives scrollIntoView returning a Promise (Chrome/Edge 150+)", async () => {
   Element.prototype.scrollIntoView = vi.fn(() => Promise.resolve()) as unknown as typeof Element.prototype.scrollIntoView;
-  const view = render(<Chat />);
+  const view = renderChat();
   await ask("hello");
   act(() => calls[0].h.onToken?.("partial"));
   expect(screen.getByText("partial")).toBeInTheDocument();
@@ -45,7 +54,7 @@ it("survives scrollIntoView returning a Promise (Chrome/Edge 150+)", async () =>
 });
 
 it("aborts on New conversation and ignores late events from the old stream", async () => {
-  render(<Chat />);
+  renderChat();
   await ask("old question");
   fireEvent.click(screen.getByRole("button", { name: /New conversation/ }));
   expect(calls[0].signal.aborted).toBe(true);
@@ -65,9 +74,10 @@ it("aborts on New conversation and ignores late events from the old stream", asy
 });
 
 it("aborts when another conversation is opened, leaving its turns untouched", async () => {
-  render(<Chat />);
+  renderChat();
   await ask("old question");
-  await act(async () => { fireEvent.click(await screen.findByRole("button", { name: "title one" })); });
+  const one = await screen.findByRole("link", { name: "title one" });
+  await act(async () => { fireEvent.click(one); });
   expect(calls[0].signal.aborted).toBe(true);
   act(() => calls[0].h.onToken?.("LEAK"));
   expect(await screen.findByText("answer one")).toBeInTheDocument();
@@ -77,9 +87,9 @@ it("aborts when another conversation is opened, leaving its turns untouched", as
 it("shows the last conversation clicked even if an earlier one loads later", async () => {
   const resolve: Record<string, () => void> = {};
   vi.mocked(api.conversation).mockImplementation((id) => new Promise((r) => { resolve[id] = () => r(page([conv(id, `question ${id}`)])); }));
-  render(<Chat />);
-  fireEvent.click(await screen.findByRole("button", { name: "title one" }));
-  fireEvent.click(screen.getByRole("button", { name: "title two" }));
+  renderChat();
+  fireEvent.click(await screen.findByRole("link", { name: "title one" }));
+  fireEvent.click(screen.getByRole("link", { name: "title two" }));
   await act(async () => { resolve.two(); });
   await act(async () => { resolve.one(); });
   expect(screen.getByText("answer two")).toBeInTheDocument();
@@ -87,14 +97,14 @@ it("shows the last conversation clicked even if an earlier one loads later", asy
 });
 
 it("aborts on unmount", async () => {
-  const view = render(<Chat />);
+  const view = renderChat();
   await ask("q");
   view.unmount();
   expect(calls[0].signal.aborted).toBe(true);
 });
 
 it("Stop keeps the partial text, labels it unvalidated, and Retry asks again", async () => {
-  render(<Chat />);
+  renderChat();
   await ask("my question");
   act(() => { calls[0].h.onMeta?.({ conversation_id: "c1" }); calls[0].h.onToken?.("half an ans"); });
   await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Stop" })); });
@@ -114,9 +124,75 @@ it("Stop keeps the partial text, labels it unvalidated, and Retry asks again", a
 });
 
 it("does not hang on Generating when the connection drops without a final event", async () => {
-  render(<Chat />);
+  renderChat();
   await ask("q");
   await act(async () => { calls[0].end(); });
   await waitFor(() => expect(screen.getByText(/connection ended/i)).toBeInTheDocument());
   expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
+});
+
+it("puts a new conversation in the URL without interrupting its answer", async () => {
+  renderChat();
+  await ask("hello");
+  act(() => { calls[0].h.onMeta?.({ conversation_id: "new-1" }); calls[0].h.onToken?.("still going"); });
+  expect(path()).toBe("/chat/new-1");
+  expect(calls[0].signal.aborted).toBe(false);
+  expect(screen.getByText("still going")).toBeInTheDocument();
+  expect(api.conversation).not.toHaveBeenCalled();
+});
+
+it("restores the conversation in the URL, and Back returns to the previous one", async () => {
+  renderChat("/chat/one");
+  expect(await screen.findByText("answer one")).toBeInTheDocument();
+  const two = await screen.findByRole("link", { name: "title two" });
+  await act(async () => { fireEvent.click(two); });
+  expect(await screen.findByText("answer two")).toBeInTheDocument();
+  expect(path()).toBe("/chat/two");
+  await act(async () => { fireEvent.click(screen.getByText("browser back")); });
+  expect(await screen.findByText("answer one")).toBeInTheDocument();
+  expect(screen.queryByText("answer two")).not.toBeInTheDocument();
+  await ask("follow-up");
+  expect(calls[0].body.conversation_id).toBe("one");
+});
+
+it("says so when the conversation in the URL cannot be opened", async () => {
+  vi.mocked(api.conversation).mockRejectedValue(new Error("Conversation not found"));
+  renderChat("/chat/gone");
+  expect(await screen.findByRole("alert")).toHaveTextContent("Conversation not found");
+});
+
+it("renames a conversation", async () => {
+  const rename = vi.spyOn(api, "renameConversation").mockImplementation(async (id, title) => ({ ...conv(id, ""), title }));
+  renderChat();
+  fireEvent.click(await screen.findByRole("button", { name: "Rename title one" }));
+  const input = screen.getByRole("textbox", { name: "Conversation title" });
+  fireEvent.change(input, { target: { value: "  Payments  " } });
+  await act(async () => { fireEvent.submit(input.closest("form")!); });
+  expect(rename).toHaveBeenCalledWith("one", "Payments");
+  expect(screen.getByRole("link", { name: "Payments" })).toBeInTheDocument();
+});
+
+it("deletes the open conversation and leaves it; a failure is shown and nothing disappears", async () => {
+  vi.spyOn(window, "confirm").mockReturnValue(true);
+  const del = vi.spyOn(api, "deleteConversation").mockRejectedValueOnce(new Error("server down")).mockResolvedValue(undefined);
+  renderChat("/chat/one");
+  await screen.findByText("answer one");
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Delete title one" })); });
+  expect(screen.getByRole("alert")).toHaveTextContent("server down");
+  expect(screen.getByRole("link", { name: "title one" })).toBeInTheDocument();
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Delete title one" })); });
+  expect(del).toHaveBeenCalledTimes(2);
+  expect(path()).toBe("/chat");
+  expect(screen.queryByRole("link", { name: "title one" })).not.toBeInTheDocument();
+  expect(screen.queryByText("answer one")).not.toBeInTheDocument();
+});
+
+it("loads older conversations on request", async () => {
+  vi.mocked(api.history).mockImplementation(async (offset = 0) => ({ items: offset ? [conv("two", ""), conv("three", "")] : [conv("one", ""), conv("two", "")], total: 3, limit: 2, offset }));
+  renderChat();
+  const older = await screen.findByRole("button", { name: "Load older" });
+  await act(async () => { fireEvent.click(older); });
+  expect(api.history).toHaveBeenLastCalledWith(2);
+  expect(screen.getAllByRole("link").map((l) => l.textContent)).toEqual(["title one", "title two", "title three"]);
+  expect(screen.queryByRole("button", { name: "Load older" })).not.toBeInTheDocument();
 });

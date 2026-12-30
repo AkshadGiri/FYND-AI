@@ -124,10 +124,17 @@ export default function Evaluation() {
                       <MetricCell label="Answer Relevancy" value={ragas?.answer_relevancy as number} note={ragasNote} />
                     </div>
                   </div>
+                  {m.follow_ups?.status === "completed" && (
+                    <p className="text-xs text-muted-foreground">
+                      Follow-up questions ({m.follow_ups.cases}, resolved {m.follow_ups.method === "llm" ? "by the LLM" : "with key terms"}): Recall@{k}{" "}
+                      <span className="font-mono text-foreground">{fmt(m.follow_ups.without_context?.[`recall@${k}`] as number, 3)} → {fmt(m.follow_ups.with_context?.[`recall@${k}`] as number, 3)}</span>, MRR{" "}
+                      <span className="font-mono text-foreground">{fmt(m.follow_ups.without_context?.mrr as number, 3)} → {fmt(m.follow_ups.with_context?.mrr as number, 3)}</span> (as typed → with the conversation)
+                    </p>
+                  )}
                   {m.generation.status === "completed" && (
                     <div className="flex flex-wrap gap-1.5 text-xs">
                       <Badge tone="primary">generation: {String(m.generation.mode)}</Badge>
-                      <Badge>verified {fmt(m.generation.verified_rate as number, 2)}</Badge>
+                      <Badge>citations match {fmt(m.generation.verified_rate as number, 2)}</Badge>
                       <Badge>citation coverage {fmt(m.generation.citation_coverage as number, 2)}</Badge>
                       <Badge>abstention accuracy {fmt(m.generation.abstention_accuracy as number, 2)}</Badge>
                       <Badge>answer rate (answerable) {fmt(m.generation.answer_rate_on_answerable as number, 2)}</Badge>

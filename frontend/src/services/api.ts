@@ -1,6 +1,6 @@
 import type {
   ChatFinal, ConversationOut, DocumentDetail, DocumentOut, EvaluationRun, EvaluationRunDetail,
-  Mode, Page, RetrievalTrace, Stats, Citation, AuthResult, User, AdminUser, AdminStats,
+  Mode, Page, RetrievalTrace, Stats, Citation, AuthConfig, AuthResult, User, AdminUser, AdminStats, UploadLimits,
 } from "@/types/api";
 
 const BASE = ((import.meta.env.VITE_API_URL as string | undefined) ?? "").replace(/\/$/, "");
@@ -46,7 +46,7 @@ async function req<T>(path: string, init?: RequestInit): Promise<T> {
 const post = (body: unknown) => ({ method: "POST", body: JSON.stringify(body) });
 
 export const api = {
-  authConfig: () => req<{ allow_signup: boolean }>("/api/auth/config"),
+  authConfig: () => req<AuthConfig>("/api/auth/config"),
   login: (email: string, password: string) => req<AuthResult>("/api/auth/login", post({ email, password })),
   signup: (email: string, password: string, name?: string) => req<AuthResult>("/api/auth/signup", post({ email, password, name })),
   me: (signal?: AbortSignal) => req<User>("/api/auth/me", { signal }),
@@ -62,14 +62,18 @@ export const api = {
   stats: () => req<Stats>("/api/stats"),
   ready: () => req<{ status: string; checks: Record<string, unknown> }>("/api/health/ready"),
   documents: (limit = 100) => req<Page<DocumentOut>>(`/api/documents?limit=${limit}`),
+  limits: () => req<UploadLimits>("/api/documents/limits"),
   document: (id: string) => req<DocumentDetail>(`/api/documents/${id}`),
   upload: (file: File) => { const fd = new FormData(); fd.append("file", file); return req<{ document: DocumentOut }>("/api/documents/upload", { method: "POST", body: fd }); },
   deleteDocument: (id: string) => req<void>(`/api/documents/${id}`, { method: "DELETE" }),
   reindex: (id: string) => req<DocumentOut>(`/api/documents/${id}/reindex`, { method: "POST" }),
   inspect: (query: string, mode: Mode, extra: Record<string, unknown> = {}) =>
     req<RetrievalTrace>("/api/retrieval/inspect", { method: "POST", body: JSON.stringify({ query, mode, ...extra }) }),
-  history: (limit = 30) => req<Page<ConversationOut>>(`/api/chat/history?limit=${limit}`),
-  conversation: (id: string) => req<Page<ConversationOut>>(`/api/chat/history?conversation_id=${id}`),
+  /** Titles only, newest first. */
+  history: (offset = 0, limit = 30) => req<Page<ConversationOut>>(`/api/chat/history?limit=${limit}&offset=${offset}&include_messages=false`),
+  conversation: (id: string) => req<Page<ConversationOut>>(`/api/chat/history?conversation_id=${encodeURIComponent(id)}`),
+  renameConversation: (id: string, title: string) => req<ConversationOut>(`/api/chat/conversations/${id}`, { method: "PATCH", body: JSON.stringify({ title }) }),
+  deleteConversation: (id: string) => req<void>(`/api/chat/conversations/${id}`, { method: "DELETE" }),
   runs: (limit = 30) => req<Page<EvaluationRun>>(`/api/evaluation/runs?limit=${limit}`),
   run: (id: string) => req<EvaluationRunDetail>(`/api/evaluation/runs/${id}`),
   startRun: (body: Record<string, unknown>) => req<EvaluationRun>("/api/evaluation/run", { method: "POST", body: JSON.stringify(body) }),
