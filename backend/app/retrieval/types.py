@@ -84,10 +84,14 @@ class RetrievalTrace:
     reranked_results: list[FusedChunk] = field(default_factory=list)
     final_context: list[FusedChunk] = field(default_factory=list)
     timings_ms: dict[str, float] = field(default_factory=dict)
+    original_query: str | None = None  # what the user typed, when `query` was derived from it
+    rewrite: str | None = None  # llm | key_terms
 
     def to_dict(self) -> dict:
         return {
             "query": self.query,
+            "original_query": self.original_query or self.query,
+            "rewrite": self.rewrite,
             "mode": self.mode.value,
             "config": self.config,
             "vector_results": [r.to_dict() for r in self.vector_results],

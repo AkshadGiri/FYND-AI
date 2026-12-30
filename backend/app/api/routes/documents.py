@@ -8,9 +8,9 @@ from sqlalchemy.orm import Session, selectinload
 from app.api.deps import get_container, get_current_user
 from app.core.auth import Principal
 from app.core.exceptions import NotFound
-from app.core.security import validate_upload
+from app.core.security import ALLOWED_TYPES, validate_upload
 from app.database.models import Document
-from app.database.schemas import DocumentDetail, DocumentOut, Page, UploadResponse
+from app.database.schemas import DocumentDetail, DocumentOut, Page, UploadLimits, UploadResponse
 from app.services import quotas
 from app.services.container import Container
 
@@ -57,6 +57,18 @@ def list_documents(
         total = s.scalar(select(func.count()).select_from(q.subquery()))
         docs = s.scalars(q.order_by(Document.created_at.desc()).limit(limit).offset(offset)).all()
         return Page(items=[DocumentOut.model_validate(d) for d in docs], total=total or 0, limit=limit, offset=offset)
+
+
+@router.get("/limits", response_model=UploadLimits)
+def upload_limits(user: Principal = Depends(get_current_user), c: Container = Depends(get_container)):
+    with c.db.session() as s:
+        count, used = quotas.usage(s, user.id)
+    st = c.settings
+    return UploadLimits(
+        max_upload_mb=st.max_upload_mb, allowed_types=list(ALLOWED_TYPES), documents_used=count, bytes_used=used,
+        max_documents=None if user.is_admin else st.max_documents_per_user or None,
+        max_bytes=None if user.is_admin else st.max_storage_mb_per_user * quotas.MB or None,
+    )
 
 
 @router.get("/{document_id}", response_model=DocumentDetail)

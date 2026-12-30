@@ -24,12 +24,22 @@ class EvalQuestion(BaseModel):
         return bool(self.relevant_passages)
 
 
+class FollowUpCase(BaseModel):
+    """A question that is asked after others in the same conversation, or a change of topic."""
+
+    id: str
+    history: list[str] = Field(min_length=1)
+    question: str
+    relevant_passages: list[str] = Field(min_length=1)
+
+
 class EvalDataset(BaseModel):
     name: str
     version: str
     description: str = ""
     documents: list[str]
     questions: list[EvalQuestion]
+    follow_ups: list[FollowUpCase] = Field(default_factory=list)
 
 
 def load_dataset(path: Path) -> EvalDataset:
@@ -50,10 +60,10 @@ class RelevanceJudge:
     def __post_init__(self) -> None:
         self._norm = {cid: normalise(c) for cid, c in self.chunks.items()}
 
-    def relevant_chunk_ids(self, q: EvalQuestion) -> set[str]:
+    def relevant_chunk_ids(self, q: EvalQuestion | FollowUpCase) -> set[str]:
         passages = [normalise(p) for p in q.relevant_passages]
         return {cid for cid, text in self._norm.items() if any(p in text for p in passages)}
 
-    def unmatched_passages(self, q: EvalQuestion) -> list[str]:
+    def unmatched_passages(self, q: EvalQuestion | FollowUpCase) -> list[str]:
         """Passages found in no chunk (e.g. split across a chunk boundary) – reported, never silently dropped."""
         return [p for p in q.relevant_passages if not any(normalise(p) in t for t in self._norm.values())]

@@ -34,6 +34,13 @@ _EXTRA_STOP = STOPWORDS | {"however", "therefore", "additionally", "also", "may"
                            "use", "one", "two", "many", "more", "most", "other", "both", "each", "some", "any",
                            "which", "while", "because", "according", "document", "documents", "evidence", "passage"}
 
+# Words that match almost any technical text, so sharing one says nothing about relevance.
+_GENERIC = frozenset(
+    "error errors mean means meaning happen happens work works working make makes do does thing things way ways type kind "
+    "example examples detail details information info difference different differ explain describe list give show tell say "
+    "issue issues problem problems question answer need needs want know long much actually really else please "
+    "get gets got go goes let like happen used useful".split())
+
 PARAGRAPH_STATUSES = ("supported", "weakly_supported", "unsupported", "missing_citation", "invalid_citation", "non_factual")
 
 
@@ -46,6 +53,13 @@ def _stem(w: str) -> str:
 
 def content_terms(text: str) -> set[str]:
     return {_stem(w) for w in _WORD.findall(text.lower()) if w not in _EXTRA_STOP and not w.isdigit() or (w.isdigit() and len(w) > 1)}
+
+
+def key_words(text: str) -> list[str]:
+    """Words that carry a question's topic, as written and in order: no stopwords, no generic words."""
+    words = re.findall(_WORD.pattern, text, re.IGNORECASE)
+    return list(dict.fromkeys(w for w in words if w.lower() not in _EXTRA_STOP and w.lower() not in _GENERIC
+                              and (len(w) > 1 or not w.isdigit())))
 
 
 def parse_citations(text: str) -> list[int]:

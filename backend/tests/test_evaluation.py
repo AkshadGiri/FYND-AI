@@ -108,3 +108,31 @@ def test_compare_and_best_strategy():
     assert out["deltas"]["r2"]["bm25"]["mrr"] == pytest.approx(0.1)
     assert best_strategy(a["metrics"], "mrr") == "vector"
     assert best_strategy(b["metrics"] | {"retrieval": {"x": {"mrr": 1}, "y": {"mrr": 1}}}, "mrr") is None
+
+
+def test_relevance_separation_reports_the_cost_of_a_threshold():
+    from app.evaluation.relevance_check import separation
+
+    perfect = separation([3.0, 4.0], [1.0, 2.0])
+    assert perfect["auc"] == 1.0 and perfect["keep_all"] == {"threshold": 3.0, "wrong_caught": 1.0}
+    overlapping = separation([1.0, 4.0], [1.0, 2.0])
+    assert overlapping["auc"] == 0.625 and overlapping["keep_all"]["wrong_caught"] == 0.0
+    assert separation([], [1.0]) == {}
+
+
+def test_relevance_cases_label_right_wrong_and_unclear_answers():
+    from app.evaluation.dataset import EvalDataset
+    from app.evaluation.relevance_check import measure
+    from app.retrieval.embeddings import HashingEmbedder
+
+    ds = EvalDataset(name="t", version="1", documents=[], questions=[
+        {"id": "a", "query_type": "x", "question": "What is a mutex lock?", "ground_truth": "A mutex lock admits one thread.", "relevant_passages": ["admits one thread"]},
+        {"id": "b", "query_type": "x", "question": "What is a B-tree index?", "ground_truth": "A B-tree index keeps keys sorted.", "relevant_passages": ["keeps keys sorted"]},
+        {"id": "c", "query_type": "x", "question": "Who won the cup?", "ground_truth": "Not in the documents."},
+    ])
+    out = measure(ds, {"a": "A mutex admits **one** thread. [1]", "b": "Indexes cost writes. [1]", "c": "The cup was silver. [2]"},
+                  HashingEmbedder(), None)
+    assert {g["id"]: g["relevant"] for g in out["generated"]} == {"a": True, "b": None, "c": False}
+    assert out["right_answers"] == 3 and out["wrong_answers"] == 5  # c, plus answers to other questions
+    assert set(out["scores"]) == {"cosine", "term_coverage"}
+    assert "[1]" not in out["generated"][0]["answer"]

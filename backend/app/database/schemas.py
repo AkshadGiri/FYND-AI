@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Any, Generic, Literal, TypeVar
+from typing import Annotated, Any, Generic, Literal, TypeVar
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 T = TypeVar("T")
 Mode = Literal["vector", "bm25", "hybrid", "hybrid_rerank"]
@@ -53,6 +53,15 @@ class UploadResponse(BaseModel):
     message: str
 
 
+class UploadLimits(BaseModel):
+    max_upload_mb: int
+    allowed_types: list[str]
+    documents_used: int
+    max_documents: int | None  # None = unlimited
+    bytes_used: int
+    max_bytes: int | None
+
+
 class RetrievalRequest(BaseModel):
     query: str = Field(min_length=1, max_length=2000)
     mode: Mode | None = None
@@ -88,6 +97,10 @@ class ConversationOut(BaseModel):
     title: str | None
     created_at: datetime
     messages: list[MessageOut] = Field(default_factory=list)
+
+
+class ConversationPatch(BaseModel):
+    title: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
 
 
 class ChatResponse(BaseModel):

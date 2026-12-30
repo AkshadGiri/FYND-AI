@@ -23,6 +23,7 @@ from app.evaluation.dataset import EvalDataset, RelevanceJudge, load_dataset
 from app.evaluation.ragas_evaluator import RagasEvaluator, RagasSample
 from app.evaluation.retrieval_metrics import aggregate, compute_all
 from app.generation.answer_generator import AnswerGenerator
+from app.generation.followups import Turn, contextualise
 from app.ingestion.chunker import ChunkingConfig, chunk_document
 from app.ingestion.parser import parse_document
 from app.retrieval.bm25_search import BM25Index
@@ -166,10 +167,32 @@ class EvaluationRunner:
             "retrieval": retrieval_summary,
             "generation": generation_summary,
             "ragas": ragas_summary,
+            "follow_ups": self._follow_up_eval(ds, corpus, judge, params, config),
             "corpus": {"documents": len(corpus.doc_names), "chunks": corpus.chunk_count},
             "questions": len(ds.questions),
             "dataset_warnings": dataset_warnings,
         }
+
+    def _follow_up_eval(self, ds: EvalDataset, corpus: EvalCorpus, judge: RelevanceJudge, params: RetrievalParams, config: dict) -> dict:
+        """Retrieval for follow-up questions as typed, and after resolving them against the conversation."""
+        mode = RetrievalMode(config["generation_strategy"])
+        if mode == RetrievalMode.HYBRID_RERANK and self.reranker is None:
+            mode = RetrievalMode.HYBRID
+        if not ds.follow_ups:
+            return {"status": "skipped", "reason": "no follow-up cases in the dataset"}
+        raw, resolved, cases = [], [], []
+        for case in ds.follow_ups:
+            turns: list[Turn] = []
+            for h in case.history:
+                turns.append(Turn(contextualise(h, turns, self.generator.llm).query, ""))
+            query = contextualise(case.question, turns, self.generator.llm).query
+            relevant = judge.relevant_chunk_ids(case)
+            for q, out in ((case.question, raw), (query, resolved)):
+                got = [c.chunk.chunk_id for c in corpus.retriever.retrieve(q, mode, params).final_context]
+                out.append(compute_all(got, relevant, params.final_top_k))
+            cases.append({"id": case.id, "question": case.question, "query": query, "without_context": raw[-1], "with_context": resolved[-1]})
+        return {"status": "completed", "strategy": mode.value, "method": "llm" if self.generator.llm else "key_terms",
+                "cases": len(cases), "without_context": aggregate(raw), "with_context": aggregate(resolved), "details": cases}
 
     def _generation_eval(self, ds: EvalDataset, traces: dict, rows: list[EvaluationResult], config: dict) -> tuple[dict, dict]:
         gen_strategy = config["generation_strategy"]

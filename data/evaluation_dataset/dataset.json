@@ -1,6 +1,6 @@
 {
   "name": "fynd-rag-core",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Hand-written questions over data/sample_documents. A chunk is relevant to a question iff it contains at least one of the question's relevant_passages (case- and whitespace-insensitive exact match). Relevance is therefore fixed by the dataset, never by a model.",
   "documents": [
     "database_indexing_guide.md",
@@ -190,6 +190,62 @@
       "expected_relevant_documents": [],
       "relevant_passages": [],
       "reference_contexts": []
+    }
+  ],
+  "follow_ups": [
+    {
+      "id": "f01",
+      "history": ["What does error PAY-4012 mean?"],
+      "question": "Is it retryable?",
+      "relevant_passages": ["Error PAY-4012 indicates"]
+    },
+    {
+      "id": "f02",
+      "history": ["What is a liveness probe?"],
+      "question": "How is it different from a readiness probe?",
+      "relevant_passages": ["A readiness probe decides whether a pod should receive traffic"]
+    },
+    {
+      "id": "f03",
+      "history": ["How does the token bucket algorithm work?"],
+      "question": "Does it allow bursts?",
+      "relevant_passages": ["allows short bursts while enforcing a long-term average rate"]
+    },
+    {
+      "id": "f04",
+      "history": ["What is HNSW?"],
+      "question": "Which parameters tune it?",
+      "relevant_passages": ["controls how many candidates are explored at query time"]
+    },
+    {
+      "id": "f05",
+      "history": ["What is a SEV1 incident?"],
+      "question": "How quickly must it be acknowledged?",
+      "relevant_passages": ["escalated to the incident commander within 15 minutes"]
+    },
+    {
+      "id": "f06",
+      "history": ["What does the stale-while-revalidate directive do?"],
+      "question": "When would I use that?",
+      "relevant_passages": ["directive allows a cache to serve a stale response immediately while it revalidates in the background"]
+    },
+    {
+      "id": "f07",
+      "history": ["What is Reciprocal Rank Fusion?", "Which k does it use?"],
+      "question": "Why does that not need normalization?",
+      "relevant_passages": ["RRF needs no score normalization"]
+    },
+    {
+      "id": "f08",
+      "history": ["What does error PAY-4012 mean?"],
+      "question": "How does a covering index avoid visiting the table?",
+      "relevant_passages": ["A covering index contains every column a query needs"]
+    },
+    {
+      "id": "f09",
+      "history": ["What is HNSW?"],
+      "question": "What exit code does an OOMKilled container have?",
+      "relevant_passages": ["exits with exit code 137"]
     }
   ]
 }

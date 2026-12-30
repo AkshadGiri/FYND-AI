@@ -23,7 +23,7 @@ from app.core.exceptions import Unauthorized, ValidationFailed
 
 _N, _R, _P = 2**14, 8, 1  # ~16 MB per hash: strong, yet fits a 512 MB instance
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
-MIN_PASSWORD = 8
+MIN_PASSWORD = 10  # for new passwords only; sign-in never checks it, so older shorter ones keep working
 
 
 def _b64(b: bytes) -> str:
@@ -52,10 +52,15 @@ def verify_password(password: str, stored: str) -> bool:
 DUMMY_HASH = hash_password("timing-equaliser-not-a-real-password")
 
 
-def validate_credentials(email: str, password: str) -> str:
+def normalise_email(email: str) -> str:
     email = email.strip().lower()
     if not EMAIL_RE.match(email) or len(email) > 320:
         raise ValidationFailed("Enter a valid email address")
+    return email
+
+
+def validate_credentials(email: str, password: str) -> str:
+    email = normalise_email(email)
     if len(password) < MIN_PASSWORD:
         raise ValidationFailed(f"Password must be at least {MIN_PASSWORD} characters")
     if len(password) > 256:

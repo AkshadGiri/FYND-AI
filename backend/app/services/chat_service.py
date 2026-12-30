@@ -6,19 +6,22 @@ import json
 import time
 from typing import Iterator
 
+from sqlalchemy import select
+
 from app.core.auth import Principal
 from app.core.exceptions import NotFound
 from app.core.logging import get_logger
 from app.database.models import Conversation, Message
 from app.database.schemas import ChatRequest
-from app.generation.answer_generator import AnswerResult
+from app.generation.answer_generator import AnswerResult, merge_usage
+from app.generation.followups import MAX_TURNS, Turn, contextualise
 from app.retrieval.types import RetrievalMode, RetrievalTrace
 from app.services.container import Container
 
 log = get_logger(__name__)
 
 
-def run_retrieval(c: Container, req, user: Principal) -> RetrievalTrace:
+def run_retrieval(c: Container, req, user: Principal, query: str | None = None) -> RetrievalTrace:
     c.ingestion.sync_bm25_if_stale()
     mode = RetrievalMode(req.mode or c.settings.default_retrieval_mode)
     if mode == RetrievalMode.HYBRID_RERANK and c.reranker is None:
@@ -28,7 +31,7 @@ def run_retrieval(c: Container, req, user: Principal) -> RetrievalTrace:
         rerank_candidates=req.rerank_candidates, final_top_k=req.final_top_k,
     )
     # retrieval is always scoped to the caller's own documents (admins included)
-    return c.retriever.retrieve(req.query, mode, params, req.document_ids or None, owner_id=user.id)
+    return c.retriever.retrieve(query or req.query, mode, params, req.document_ids or None, owner_id=user.id)
 
 
 def _ensure_conversation(c: Container, conversation_id: str | None, question: str, user: Principal) -> str:
@@ -42,6 +45,27 @@ def _ensure_conversation(c: Container, conversation_id: str | None, question: st
         s.add(conv)
         s.flush()
         return conv.id
+
+
+def _recent_turns(c: Container, conv_id: str) -> list[Turn]:
+    """The last few answered questions. Callers have already checked that the user owns the conversation."""
+    with c.db.session() as s:
+        rows = s.execute(select(Message.role, Message.content, Message.trace).where(Message.conversation_id == conv_id)
+                         .order_by(Message.created_at.desc()).limit(2 * MAX_TURNS)).all()[::-1]
+    return [Turn((a.trace or {}).get("query") or q.content, a.content)
+            for q, a in zip(rows, rows[1:]) if q.role == "user" and a.role == "assistant"]
+
+
+def _retrieve_in_context(c: Container, req: ChatRequest, conv_id: str, user: Principal) -> tuple[RetrievalTrace, dict]:
+    """Resolve a follow-up against its conversation, then retrieve. Returns the trace and the rewrite's token usage."""
+    t0 = time.perf_counter()
+    ctx = contextualise(req.query, _recent_turns(c, conv_id) if req.conversation_id else [], c.generator.llm)
+    ms = round((time.perf_counter() - t0) * 1000, 2)
+    trace = run_retrieval(c, req, user, ctx.query)
+    trace.original_query, trace.rewrite = req.query, ctx.method
+    if req.conversation_id:
+        trace.timings_ms = {"query_rewrite": ms, **trace.timings_ms}
+    return trace, ctx.usage
 
 
 def _persist(c: Container, conv_id: str, question: str, trace: RetrievalTrace, res: AnswerResult, timings: dict) -> str:
@@ -69,8 +93,9 @@ def _timings(trace: RetrievalTrace, res: AnswerResult, started: float) -> dict:
 def answer(c: Container, req: ChatRequest, user: Principal) -> dict:
     started = time.perf_counter()
     conv_id = _ensure_conversation(c, req.conversation_id, req.query, user)
-    trace = run_retrieval(c, req, user)
-    res = c.generator.generate(req.query, trace)
+    trace, usage = _retrieve_in_context(c, req, conv_id, user)
+    res = c.generator.generate(trace.query, trace)
+    merge_usage(res.usage, usage)
     timings = _timings(trace, res, started)
     msg_id = _persist(c, conv_id, req.query, trace, res, timings)
     log.info("chat answered", extra={"conversation_id": conv_id, "status": res.status, "timings": timings})
@@ -92,11 +117,12 @@ def stream(c: Container, req: ChatRequest, user: Principal) -> Iterator[str]:
     try:
         conv_id = _ensure_conversation(c, req.conversation_id, req.query, user)
         yield _sse("meta", {"conversation_id": conv_id})
-        trace = run_retrieval(c, req, user)
+        trace, usage = _retrieve_in_context(c, req, conv_id, user)
         yield _sse("retrieval", trace.to_dict())
-        for kind, payload in c.generator.stream(req.query, trace):
+        for kind, payload in c.generator.stream(trace.query, trace):
             if kind == "final":
                 res: AnswerResult = payload  # type: ignore[assignment]
+                merge_usage(res.usage, usage)
                 timings = _timings(trace, res, started)
                 msg_id = _persist(c, conv_id, req.query, trace, res, timings)
                 yield _sse("final", {

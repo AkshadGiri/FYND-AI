@@ -9,6 +9,7 @@ application usable offline and is always labelled as such in the response.
 
 from __future__ import annotations
 
+import math
 import re
 import time
 from dataclasses import dataclass, field
@@ -17,7 +18,7 @@ from typing import Iterator
 from app.core.exceptions import ProviderError
 from app.core.logging import get_logger
 from app.core.metrics import latency_tracker
-from app.generation.citation_validator import CitationValidator, ValidationReport, content_terms
+from app.generation.citation_validator import CitationValidator, ValidationReport, content_terms, key_words
 from app.generation.llm_provider import LLMProvider
 from app.generation.prompt_templates import INSUFFICIENT_EVIDENCE, build_messages, build_regeneration_messages
 from app.retrieval.types import FusedChunk, RetrievalMode, RetrievalTrace
@@ -117,7 +118,7 @@ class AnswerGenerator:
             except ProviderError:
                 break
             result.generation_ms += round((time.perf_counter() - t0) * 1000, 2)
-            _merge_usage(result.usage, regen.usage)
+            merge_usage(result.usage, regen.usage)
             draft = regen.text.strip()
             result.draft_answers.append(draft)
             report = self._validate(draft, ctx, result)
@@ -185,24 +186,76 @@ class AnswerGenerator:
         yield "final", self._finalise(question, ctx, draft, result)
 
 
-def _merge_usage(total: dict, extra: dict) -> None:
+def merge_usage(total: dict, extra: dict) -> None:
     for k, v in (extra or {}).items():
         if isinstance(v, (int, float)):
             total[k] = total.get(k, 0) + v
 
 
+def _prose_sentences(content: str) -> list[str]:
+    """Sentences of a passage without its headings. Hard-wrapped lines are rejoined; list items stand alone."""
+    blocks: list[str] = []
+    new_block = True
+    lines = [ln.strip() for ln in content.split("\n")]
+    for i, line in enumerate(lines):
+        nxt = lines[i + 1] if i + 1 < len(lines) else ""
+        at_start = new_block or blocks[-1].endswith((".", "!", "?", ":", ";"))
+        if not line or re.match(r"#{1,6}\s|```|[-=*_]{3,}$", line) or (at_start and _is_plain_heading(line, nxt)):
+            new_block = True
+            continue
+        item = re.match(r"([-*•]|\d+[.)])\s+", line)
+        if new_block or item:
+            blocks.append(line[item.end():] if item else line)
+        else:
+            blocks[-1] += " " + line
+        new_block = False
+    return [s.strip() for b in blocks for s in re.split(r"(?<=[.!?])\s+", b) if len(s.split()) >= 4]
+
+
+def _is_plain_heading(line: str, nxt: str) -> bool:
+    """"Section 2. Error codes": short, no closing punctuation, and the next line starts afresh."""
+    if line.endswith((".", "!", "?", ":", ";", ",")) or re.match(r"[-*•]\s", line):
+        return False
+    return len(line.split()) <= (8 if nxt else 12) and (not nxt or not nxt[0].islower()) or line.isupper()
+
+
+def _roots(text: str) -> set[str]:
+    """Content terms cut down so that "acknowledgement" and "acknowledged", or "escalation" and "escalated", match."""
+    return {re.sub(r"(?<=\w{4})(ement|ation|ate|at|ion|e)$", "", t) if t.isalpha() else t for t in content_terms(text)}
+
+
 def extractive_answer(question: str, ctx: list[dict], max_paragraphs: int = 3) -> str:
-    """No-LLM fallback: the most question-relevant sentences from the top passages, verbatim and cited."""
-    q = content_terms(question)
-    paras = []
-    for c in ctx[: max_paragraphs + 2]:
-        sents = [s.strip() for s in re.split(r"(?<=[.!?])\s+", c["content"].replace("\n", " ")) if len(s.split()) >= 5]
-        sents = [s for s in sents if not s.startswith("#")]
-        scored = sorted(sents, key=lambda s: -len(q & content_terms(s)))
-        best = [s for s in scored[:2] if q & content_terms(s)]
-        if best:
-            ordered = [s for s in sents if s in best]
-            paras.append(" ".join(ordered) + f" [{c['id']}]")
-        if len(paras) >= max_paragraphs:
+    """No-LLM fallback: the most question-relevant sentences from the top passages, verbatim and cited.
+
+    A sentence is quoted only if it shares enough of the question's own terms, rarer terms counting more, and is at
+    least half as relevant as the best sentence found, or if it covers a part of the question that no quoted sentence
+    does. Generic words such as "error" never count.
+    """
+    q = _roots(" ".join(key_words(question)))
+    passages = [(c["id"], [(s, q & _roots(s)) for s in _prose_sentences(c["content"])]) for c in ctx[: max_paragraphs + 2]]
+    hits = [m for _, sents in passages for _, m in sents]
+    found = set().union(*hits) if hits else set()
+    if not found:
+        return INSUFFICIENT_EVIDENCE
+    weight = {t: math.log(1 + len(hits) / sum(t in m for m in hits)) for t in found}
+    total = sum(weight.values())
+    need = 2 if len(found) >= 3 else 1
+    score = lambda m: sum(weight[t] for t in m) / total if len(m) >= need else 0.0  # noqa: E731
+    best = max(map(score, hits))
+    chosen: dict[int, set[int]] = {}  # passage -> sentences
+    for p, (_, sents) in enumerate(passages):
+        good = [i for i, (_, m) in enumerate(sents) if score(m) > 0 and score(m) >= best / 2]
+        if good and len(chosen) < max_paragraphs:
+            chosen[p] = set(sorted(good, key=lambda i: -score(sents[i][1]))[:2])
+    covered = set().union(*(passages[p][1][i][1] for p, idx in chosen.items() for i in idx)) if chosen else set()
+    while chosen:
+        # two new terms, or one in a passage that is quoted anyway
+        new, p, i = max(((len(m - covered), -p, -i) for p, (_, sents) in enumerate(passages) for i, (_, m) in enumerate(sents)
+                         if len(m) >= 2 and len(m - covered) >= (1 if p in chosen else 2)
+                         and (p in chosen or len(chosen) < max_paragraphs)), default=(0, 0, 0))
+        if not new:
             break
+        chosen.setdefault(-p, set()).add(-i)
+        covered |= passages[-p][1][-i][1]
+    paras = [" ".join(passages[p][1][i][0] for i in sorted(chosen[p])) + f" [{passages[p][0]}]" for p in sorted(chosen)]
     return "\n\n".join(paras) if paras else INSUFFICIENT_EVIDENCE

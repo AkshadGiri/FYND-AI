@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 
 from sqlalchemy import func, select
 
-from app.core.auth import DUMMY_HASH, create_token, hash_password, validate_credentials, verify_password
+from app.core.auth import DUMMY_HASH, create_token, hash_password, normalise_email, validate_credentials, verify_password
 from app.core.exceptions import Conflict, Forbidden, RateLimited, Unauthorized, ValidationFailed
 from app.core.logging import get_logger
 from app.database.models import User
@@ -81,10 +81,11 @@ def ensure_admin(c: Container) -> None:
     s_ = c.settings
     if not (s_.admin_email and s_.admin_password):
         return
-    email = validate_credentials(s_.admin_email, s_.admin_password.get_secret_value())
+    email = normalise_email(s_.admin_email)
     with c.db.session() as s:
         user = s.scalar(select(User).where(func.lower(User.email) == email))
         if user is None:
+            validate_credentials(email, s_.admin_password.get_secret_value())
             s.add(User(email=email, name="Administrator", role="admin",
                        password_hash=hash_password(s_.admin_password.get_secret_value())))
             log.info("bootstrap admin created")

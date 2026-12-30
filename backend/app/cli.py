@@ -3,6 +3,7 @@
     python -m app.cli seed --owner you@example.com   # ingest data/sample_documents into that user's library
     python -m app.cli evaluate [--no-generation] [--top-k 5]
                                          # run the benchmark synchronously and print the results table
+    python -m app.cli relevance-check    # measure candidate answer-relevance scores (nothing is switched on)
 """
 
 from __future__ import annotations
@@ -79,6 +80,19 @@ def evaluate(c, top_k: int, include_generation: bool) -> int:
     return 0
 
 
+def relevance_check(c) -> int:
+    from app.evaluation.relevance_check import measure
+    from app.ingestion.chunker import ChunkingConfig
+    from app.retrieval.types import RetrievalMode
+
+    ds = c.evaluation.dataset()
+    corpus = c.evaluation.corpus(ds, ChunkingConfig(c.settings.eval_chunk_size, c.settings.eval_chunk_overlap, 1200))
+    mode = RetrievalMode.HYBRID_RERANK if c.reranker else RetrievalMode.HYBRID
+    generated = {q.id: c.generator.generate(q.question, corpus.retriever.retrieve(q.question, mode)).answer for q in ds.questions}
+    print(json.dumps(measure(ds, generated, c.embedder, c.reranker), indent=2))
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="fynd")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -87,6 +101,7 @@ def main(argv: list[str] | None = None) -> int:
     ev = sub.add_parser("evaluate")
     ev.add_argument("--top-k", type=int, default=5)
     ev.add_argument("--no-generation", action="store_true")
+    sub.add_parser("relevance-check")
     args = p.parse_args(argv)
     settings = get_settings()
     configure_logging("WARNING", settings.log_json)
@@ -98,6 +113,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.cmd == "seed":
         seed(c, args.owner)
         return 0
+    if args.cmd == "relevance-check":
+        return relevance_check(c)
     return evaluate(c, args.top_k, not args.no_generation)
 
 

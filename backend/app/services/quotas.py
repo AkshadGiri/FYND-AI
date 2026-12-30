@@ -21,11 +21,17 @@ def _utcnow() -> datetime:
     return datetime.now(timezone.utc)
 
 
+def usage(s: Session, user_id: str) -> tuple[int, int]:
+    """Documents and bytes the user has stored."""
+    count, used = s.execute(select(func.count(Document.id), func.coalesce(func.sum(Document.file_size), 0))
+                            .where(Document.owner_id == user_id)).one()
+    return count, int(used)
+
+
 def check_upload(s: Session, settings: Settings, user_id: str, new_bytes: int) -> None:
     """Call in the transaction that inserts the document: the row lock stops parallel uploads overshooting."""
     s.execute(select(User.id).where(User.id == user_id).with_for_update())
-    count, used = s.execute(select(func.count(Document.id), func.coalesce(func.sum(Document.file_size), 0))
-                            .where(Document.owner_id == user_id)).one()
+    count, used = usage(s, user_id)
     max_docs, max_mb = settings.max_documents_per_user, settings.max_storage_mb_per_user
     if max_docs and count >= max_docs:
         raise QuotaExceeded(f"You have reached the limit of {max_docs} documents. Delete one to upload another.",
@@ -33,7 +39,7 @@ def check_upload(s: Session, settings: Settings, user_id: str, new_bytes: int) -
     if max_mb and used + new_bytes > max_mb * MB:
         raise QuotaExceeded(f"This file ({new_bytes / MB:.1f} MB) would take you over your {max_mb} MB storage limit "
                             f"({used / MB:.1f} MB used). Delete documents to free space.",
-                            details={"limit_bytes": max_mb * MB, "used_bytes": int(used)})
+                            details={"limit_bytes": max_mb * MB, "used_bytes": used})
 
 
 def consume_question(c: Container, user: Principal) -> None:

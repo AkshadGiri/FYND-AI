@@ -33,7 +33,7 @@ def test_unauthenticated_requests_are_rejected(app):
             r = anon.post(path, json={"query": "x"}) if method == "post" else anon.get(path)
             assert r.status_code == 401, path
         assert anon.get("/api/health").status_code == 200  # probes stay public
-        assert anon.get("/api/auth/config").json() == {"allow_signup": True}
+        assert anon.get("/api/auth/config").json() ["allow_signup"] is True
 
 
 def test_signup_login_me_flow(app):

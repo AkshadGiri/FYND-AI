@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, status
 from pydantic import BaseModel, Field
 
 from app.api.deps import get_container, get_current_user
-from app.core.auth import Principal
+from app.core.auth import MIN_PASSWORD, Principal
 from app.database.models import User
 from app.services import auth_service
 from app.services.container import Container
@@ -56,5 +56,5 @@ def logout_all(user: Principal = Depends(get_current_user), c: Container = Depen
 
 @router.get("/config")
 def auth_config(c: Container = Depends(get_container)):
-    """Public: lets the sign-in page know whether registration is open."""
-    return {"allow_signup": c.settings.allow_signup}
+    """Public: lets the sign-in page know whether registration is open and the password rule."""
+    return {"allow_signup": c.settings.allow_signup, "password_min_length": MIN_PASSWORD}
