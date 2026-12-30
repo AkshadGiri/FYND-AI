@@ -1,52 +1,26 @@
 Test run of 2026-12-30. Reproduce: cd backend && pytest -vv ; cd frontend && npx vitest run --reporter=verbose
 
-== Backend ==
-tests/test_security.py::test_rotating_x_forwarded_for_does_not_bypass_the_limit PASSED
-tests/test_security.py::test_client_key_uses_configured_header_only PASSED
-tests/test_security.py::test_rate_limited_response_is_readable_by_the_browser PASSED
-tests/test_security.py::test_cors_preflight_does_not_use_up_the_limit PASSED
-tests/test_security.py::test_rate_limiter_evicts_old_entries PASSED
-tests/test_security.py::test_failed_logins_are_throttled_per_email PASSED
-tests/test_security.py::test_document_count_quota PASSED
-tests/test_security.py::test_storage_quota PASSED
-tests/test_security.py::test_daily_question_quota PASSED
-tests/test_security.py::test_zero_means_unlimited PASSED
-tests/test_security.py::test_parallel_questions_cannot_overshoot_the_quota PASSED
-tests/test_security.py::test_api_docs_are_off_in_production[/docs] PASSED
-tests/test_security.py::test_api_docs_are_off_in_production[/redoc] PASSED
-tests/test_security.py::test_api_docs_are_off_in_production[/openapi.json] PASSED
-tests/test_security.py::test_api_docs_are_off_in_production[/docs/oauth2-redirect] PASSED
-tests/test_auth.py::test_password_hashing PASSED
-tests/test_auth.py::test_unauthenticated_requests_are_rejected PASSED
-tests/test_auth.py::test_signup_login_me_flow PASSED
-tests/test_auth.py::test_bad_and_expired_tokens PASSED
-tests/test_auth.py::test_password_change_revokes_old_tokens PASSED
-tests/test_auth.py::test_wrong_current_password_is_not_a_session_error PASSED
-tests/test_auth.py::test_signup_can_be_disabled PASSED
-tests/test_auth.py::test_users_cannot_see_each_others_data PASSED
-tests/test_auth.py::test_same_file_for_two_users_is_not_a_duplicate PASSED
-tests/test_auth.py::test_normal_user_is_forbidden_from_admin_areas PASSED
-tests/test_auth.py::test_admin_sees_users_documents_and_chats PASSED
-tests/test_auth.py::test_admin_disables_user_and_session_dies PASSED
-tests/test_auth.py::test_admin_guards PASSED
-tests/test_auth.py::test_bootstrap_admin_is_idempotent PASSED
-tests/test_auth.py::test_production_requires_real_jwt_secret PASSED
-tests/test_auth.py::test_plain_postgres_urls_get_psycopg_driver PASSED
-tests/test_auth.py::test_blank_jwt_secret_is_treated_as_unset PASSED
-tests/test_api.py::test_health_and_readiness PASSED
-tests/test_api.py::test_document_lifecycle PASSED
-tests/test_api.py::test_pdf_upload_has_page_numbers PASSED
-tests/test_api.py::test_upload_rejections PASSED
-tests/test_api.py::test_retrieval_inspect_exposes_every_stage PASSED
-tests/test_api.py::test_chat_query_with_validated_citations PASSED
-tests/test_api.py::test_chat_insufficient_evidence PASSED
-tests/test_api.py::test_chat_stream_sse PASSED
-tests/test_api.py::test_unknown_conversation_404 PASSED
-tests/test_api.py::test_evaluation_endpoints PASSED
-tests/test_api.py::test_stats_and_prometheus PASSED
-tests/test_api.py::test_rate_limiting PASSED
-tests/test_api.py::test_openai_compatible_complete_and_stream PASSED
-tests/test_api.py::test_openai_compatible_errors_are_wrapped PASSED
+== Backend (run in three groups) ==
+tests/test_followups.py::test_llm_rewrites_a_follow_up_for_retrieval_and_generation PASSED
+tests/test_followups.py::test_streaming_follow_up_is_rewritten_too PASSED
+tests/test_followups.py::test_unusable_rewrite_falls_back_to_key_terms[] PASSED
+tests/test_followups.py::test_unusable_rewrite_falls_back_to_key_terms[bad1] PASSED
+tests/test_followups.py::test_rewrite_survives_a_failing_provider PASSED
+tests/test_followups.py::test_without_llm_only_follow_ups_inherit_terms PASSED
+tests/test_followups.py::test_follow_up_chain_keeps_the_topic PASSED
+tests/test_followups.py::test_follow_up_never_reads_another_users_conversation PASSED
+tests/test_followups.py::test_evaluation_reports_follow_up_cases PASSED
+tests/test_followups.py::test_rename_and_delete_conversation_are_owner_only PASSED
+tests/test_followups.py::test_history_pages_without_messages PASSED
+tests/test_followups.py::test_password_minimum_is_ten_everywhere_but_old_ones_still_work PASSED
+tests/test_followups.py::test_existing_admin_with_a_short_password_does_not_stop_startup PASSED
+tests/test_followups.py::test_limits_endpoint PASSED
+tests/test_followups.py::test_extractive_ignores_generic_overlap PASSED
+tests/test_followups.py::test_extractive_abstains_on_generic_words_only PASSED
+tests/test_followups.py::test_extractive_strips_headings PASSED
+tests/test_followups.py::test_extractive_keeps_hard_wrapped_sentences_whole PASSED
+tests/test_followups.py::test_extractive_answer_still_validates PASSED
+tests/test_followups.py::test_every_part_of_a_question_can_be_quoted PASSED
 tests/test_citations.py::test_parse_citations_variants PASSED
 tests/test_citations.py::test_split_paragraphs_and_lists PASSED
 tests/test_citations.py::test_valid_supported_answer_is_verified PASSED
@@ -75,6 +49,56 @@ tests/test_evaluation.py::test_every_relevant_passage_lands_in_a_chunk PASSED
 tests/test_evaluation.py::test_ragas_skipped_without_evaluator PASSED
 tests/test_evaluation.py::test_full_evaluation_run_persists_real_results PASSED
 tests/test_evaluation.py::test_compare_and_best_strategy PASSED
+tests/test_evaluation.py::test_relevance_separation_reports_the_cost_of_a_threshold PASSED
+tests/test_evaluation.py::test_relevance_cases_label_right_wrong_and_unclear_answers PASSED
+============================= 50 passed in 11.57s =============================
+tests/test_auth.py::test_password_hashing PASSED
+tests/test_auth.py::test_unauthenticated_requests_are_rejected PASSED
+tests/test_auth.py::test_signup_login_me_flow PASSED
+tests/test_auth.py::test_bad_and_expired_tokens PASSED
+tests/test_auth.py::test_password_change_revokes_old_tokens PASSED
+tests/test_auth.py::test_wrong_current_password_is_not_a_session_error PASSED
+tests/test_auth.py::test_signup_can_be_disabled PASSED
+tests/test_auth.py::test_users_cannot_see_each_others_data PASSED
+tests/test_auth.py::test_same_file_for_two_users_is_not_a_duplicate PASSED
+tests/test_auth.py::test_normal_user_is_forbidden_from_admin_areas PASSED
+tests/test_auth.py::test_admin_sees_users_documents_and_chats PASSED
+tests/test_auth.py::test_admin_disables_user_and_session_dies PASSED
+tests/test_auth.py::test_admin_guards PASSED
+tests/test_auth.py::test_bootstrap_admin_is_idempotent PASSED
+tests/test_auth.py::test_production_requires_real_jwt_secret PASSED
+tests/test_auth.py::test_plain_postgres_urls_get_psycopg_driver PASSED
+tests/test_auth.py::test_blank_jwt_secret_is_treated_as_unset PASSED
+tests/test_security.py::test_rotating_x_forwarded_for_does_not_bypass_the_limit PASSED
+tests/test_security.py::test_client_key_uses_configured_header_only PASSED
+tests/test_security.py::test_rate_limited_response_is_readable_by_the_browser PASSED
+tests/test_security.py::test_cors_preflight_does_not_use_up_the_limit PASSED
+tests/test_security.py::test_rate_limiter_evicts_old_entries PASSED
+tests/test_security.py::test_failed_logins_are_throttled_per_email PASSED
+tests/test_security.py::test_document_count_quota PASSED
+tests/test_security.py::test_storage_quota PASSED
+tests/test_security.py::test_daily_question_quota PASSED
+tests/test_security.py::test_zero_means_unlimited PASSED
+tests/test_security.py::test_parallel_questions_cannot_overshoot_the_quota PASSED
+tests/test_security.py::test_api_docs_are_off_in_production[/docs] PASSED
+tests/test_security.py::test_api_docs_are_off_in_production[/redoc] PASSED
+tests/test_security.py::test_api_docs_are_off_in_production[/openapi.json] PASSED
+tests/test_security.py::test_api_docs_are_off_in_production[/docs/oauth2-redirect] PASSED
+============================= 32 passed in 23.64s =============================
+tests/test_api.py::test_health_and_readiness PASSED
+tests/test_api.py::test_document_lifecycle PASSED
+tests/test_api.py::test_pdf_upload_has_page_numbers PASSED
+tests/test_api.py::test_upload_rejections PASSED
+tests/test_api.py::test_retrieval_inspect_exposes_every_stage PASSED
+tests/test_api.py::test_chat_query_with_validated_citations PASSED
+tests/test_api.py::test_chat_insufficient_evidence PASSED
+tests/test_api.py::test_chat_stream_sse PASSED
+tests/test_api.py::test_unknown_conversation_404 PASSED
+tests/test_api.py::test_evaluation_endpoints PASSED
+tests/test_api.py::test_stats_and_prometheus PASSED
+tests/test_api.py::test_rate_limiting PASSED
+tests/test_api.py::test_openai_compatible_complete_and_stream PASSED
+tests/test_api.py::test_openai_compatible_errors_are_wrapped PASSED
 tests/test_ingestion.py::test_pdf_extraction_preserves_page_numbers PASSED
 tests/test_ingestion.py::test_docx_extraction_and_metadata PASSED
 tests/test_ingestion.py::test_markdown_title_and_cleaning PASSED
@@ -100,10 +124,6 @@ tests/test_ingestion.py::test_bm25_rebuilds_from_database_after_restart PASSED
 tests/test_ingestion.py::test_bm25_resyncs_when_another_process_wrote_chunks PASSED
 tests/test_ingestion.py::test_vectors_rebuild_from_database_after_restart PASSED
 tests/test_ingestion.py::test_embedded_qdrant_survives_concurrent_writers PASSED
-tests/test_reranking.py::test_rerank_reorders_and_preserves_original_metadata PASSED
-tests/test_reranking.py::test_rerank_ties_fall_back_to_fused_rank PASSED
-tests/test_reranking.py::test_rerank_empty PASSED
-tests/test_reranking.py::test_lexical_reranker_prefers_relevant_passage PASSED
 tests/test_retrieval.py::test_tokenizer_keeps_technical_identifiers PASSED
 tests/test_retrieval.py::test_bm25_exact_keyword_ranking_and_filter PASSED
 tests/test_retrieval.py::test_rrf_formula_dedup_and_provenance PASSED
@@ -114,29 +134,54 @@ tests/test_retrieval.py::test_all_four_modes_produce_traces[vector] PASSED
 tests/test_retrieval.py::test_all_four_modes_produce_traces[bm25] PASSED
 tests/test_retrieval.py::test_all_four_modes_produce_traces[hybrid] PASSED
 tests/test_retrieval.py::test_all_four_modes_produce_traces[hybrid_rerank] PASSED
- 32 passed in 23.61s 
- 81 passed in 14.81s 
+tests/test_reranking.py::test_rerank_reorders_and_preserves_original_metadata PASSED
+tests/test_reranking.py::test_rerank_ties_fall_back_to_fused_rank PASSED
+tests/test_reranking.py::test_rerank_empty PASSED
+tests/test_reranking.py::test_lexical_reranker_prefers_relevant_passage PASSED
+============================= 53 passed in 15.84s =============================
 
 == Frontend ==
- ✓ src/csp.test.ts > allows only the site itself and the API origin 9ms
- ✓ src/lib/utils.test.ts > never renders a missing metric as a number 7ms
- ✓ src/lib/utils.test.ts > every strategy has a fixed label and color 2ms
- ✓ src/effects.test.ts > no effect implicitly returns an expression or is async 13ms
- ✓ src/lib/auth.test.tsx > 401 clears the token and goes to sign in 288ms
- ✓ src/lib/auth.test.tsx > network error keeps the token, says the server is waking up, and recovers 52ms
- ✓ src/lib/auth.test.tsx > 502 keeps the token, says the server is waking up, and recovers 29ms
- ✓ src/features/chat/AnswerView.test.tsx > renders clickable citations and flags invalid ids 576ms
- ✓ src/features/chat/AnswerView.test.tsx > marks each paragraph with its validation status 19ms
- ✓ src/components/ErrorBoundary.test.tsx > replaces a crashed page with a reload button and recovers on navigation 595ms
- ✓ src/lib/auth.test.tsx > says the server is waking up while the first request hangs 14ms
- ✓ src/lib/auth.test.tsx > backs off, gives up after 90 seconds with the token kept, and can try again 443ms
- ✓ src/lib/auth.test.tsx > a late 401 for a replaced token does not sign out the new session 13ms
- ✓ src/components/ui/sheet.test.tsx > locks background scrolling without injecting a style tag 520ms
- ✓ src/pages/Chat.test.tsx > survives scrollIntoView returning a Promise (Chrome/Edge 150+) 629ms
- ✓ src/pages/Chat.test.tsx > aborts on New conversation and ignores late events from the old stream 231ms
- ✓ src/pages/Chat.test.tsx > aborts when another conversation is opened, leaving its turns untouched 115ms
- ✓ src/pages/Chat.test.tsx > shows the last conversation clicked even if an earlier one loads later 87ms
- ✓ src/pages/Chat.test.tsx > aborts on unmount 49ms
- ✓ src/pages/Chat.test.tsx > Stop keeps the partial text, labels it unvalidated, and Retry asks again 127ms
- ✓ src/pages/Chat.test.tsx > does not hang on Generating when the connection drops without a final event 69ms
-      Tests  21 passed (21)
+ ✓ src/csp.test.ts > allows only the site itself and the API origin 6ms
+ ✓ src/lib/utils.test.ts > never renders a missing metric as a number 4ms
+ ✓ src/lib/utils.test.ts > every strategy has a fixed label and color 1ms
+ ✓ src/effects.test.ts > no effect implicitly returns an expression or is async 5ms
+ ✓ src/components/ErrorBoundary.test.tsx > replaces a crashed page with a reload button and recovers on navigation 333ms
+ ✓ src/lib/auth.test.tsx > 401 clears the token and goes to sign in 133ms
+ ✓ src/lib/auth.test.tsx > network error keeps the token, says the server is waking up, and recovers 23ms
+ ✓ src/lib/auth.test.tsx > 502 keeps the token, says the server is waking up, and recovers 16ms
+ ✓ src/lib/auth.test.tsx > says the server is waking up while the first request hangs 13ms
+ ✓ src/lib/auth.test.tsx > backs off, gives up after 90 seconds with the token kept, and can try again 276ms
+ ✓ src/lib/auth.test.tsx > a late 401 for a replaced token does not sign out the new session 11ms
+ ✓ src/components/ui/sheet.test.tsx > locks background scrolling without injecting a style tag 349ms
+ ✓ src/pages/Documents.test.tsx > lists one result per file, with the reason 532ms
+ ✓ src/pages/Documents.test.tsx > shows the allowed types, size limit and remaining space 47ms
+ ✓ src/pages/Documents.test.tsx > disables Upload while uploading 129ms
+ ✓ src/features/chat/AnswerView.test.tsx > renders clickable citations and flags invalid ids 306ms
+ ✓ src/features/chat/AnswerView.test.tsx > marks each paragraph with its validation status 17ms
+ ✓ src/features/chat/AnswerView.test.tsx > does not show paragraphs that the server removed from a failed answer 15ms
+ ✓ src/pages/Documents.test.tsx > View guide.md shows its error and cannot be clicked twice 114ms
+ ✓ src/features/chat/AnswerView.test.tsx > renders Markdown with citations inside it 125ms
+ ✓ src/features/chat/AnswerView.test.tsx > keeps a code block with blank lines in one piece, and numbering across items 21ms
+ ✓ src/features/chat/AnswerView.test.tsx > never renders raw HTML, images or script links 55ms
+ ✓ src/pages/Documents.test.tsx > Reindex guide.md shows its error and cannot be clicked twice 113ms
+ ✓ src/pages/Documents.test.tsx > Delete guide.md shows its error and cannot be clicked twice 114ms
+ ✓ src/pages/Documents.test.tsx > has no command-line instructions in the empty state 33ms
+ ✓ src/pages/Chat.test.tsx > survives scrollIntoView returning a Promise (Chrome/Edge 150+) 452ms
+ ✓ src/pages/Chat.test.tsx > aborts on New conversation and ignores late events from the old stream 185ms
+ ✓ src/pages/Chat.test.tsx > aborts when another conversation is opened, leaving its turns untouched 143ms
+ ✓ src/pages/Chat.test.tsx > shows the last conversation clicked even if an earlier one loads later 96ms
+ ✓ src/pages/Chat.test.tsx > aborts on unmount 36ms
+ ✓ src/pages/forms.test.tsx > sign-up uses the server's password minimum 255ms
+ ✓ src/pages/forms.test.tsx > password change uses the server's password minimum 33ms
+ ✓ src/pages/forms.test.tsx > has no dangling separator after Precision@5 before the first evaluation 49ms
+ ✓ src/pages/forms.test.tsx > says that citations match their sources, not that the answer is verified 7ms
+ ✓ src/pages/forms.test.tsx > Inspector shows the rewritten query next to the original 58ms
+ ✓ src/pages/Chat.test.tsx > Stop keeps the partial text, labels it unvalidated, and Retry asks again 185ms
+ ✓ src/pages/Chat.test.tsx > does not hang on Generating when the connection drops without a final event 96ms
+ ✓ src/pages/Chat.test.tsx > puts a new conversation in the URL without interrupting its answer 57ms
+ ✓ src/pages/Chat.test.tsx > restores the conversation in the URL, and Back returns to the previous one 146ms
+ ✓ src/pages/Chat.test.tsx > says so when the conversation in the URL cannot be opened 49ms
+ ✓ src/pages/Chat.test.tsx > renames a conversation 111ms
+ ✓ src/pages/Chat.test.tsx > deletes the open conversation and leaves it; a failure is shown and nothing disappears 82ms
+ ✓ src/pages/Chat.test.tsx > loads older conversations on request 74ms
+      Tests  43 passed (43)

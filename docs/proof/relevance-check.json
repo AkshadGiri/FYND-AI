@@ -1,0 +1,203 @@
+{
+  "right_answers": 35,
+  "wrong_answers": 101,
+  "scores": {
+    "cross_encoder": {
+      "auc": 0.9972,
+      "keep_all": {
+        "threshold": -9.9997,
+        "wrong_caught": 0.9307
+      },
+      "lose_5_percent": {
+        "threshold": -7.0143,
+        "wrong_caught": 0.9703
+      }
+    },
+    "cosine": {
+      "auc": 0.9895,
+      "keep_all": {
+        "threshold": 0.1728,
+        "wrong_caught": 0.802
+      },
+      "lose_5_percent": {
+        "threshold": 0.313,
+        "wrong_caught": 0.9505
+      }
+    },
+    "term_coverage": {
+      "auc": 0.9837,
+      "keep_all": {
+        "threshold": 0.0,
+        "wrong_caught": 0.0
+      },
+      "lose_5_percent": {
+        "threshold": 0.2,
+        "wrong_caught": 0.9604
+      }
+    }
+  },
+  "generated": [
+    {
+      "id": "q01",
+      "question": "What exit code does a container have when it is OOMKilled?",
+      "relevant": true,
+      "answer": "To diagnose it, run `kubectl logs <pod> --previous` to read the output of the container instance that crashed, and `kubectl describe pod <pod>` to see the last state, exit code and recent events. When a container exceeds its memory limit, the Linux kernel out-of-memory killer terminates it and Kubernetes reports the reason `OOMKilled`. The container exits with exit code 137, which is 128 plus signal 9 (SIGKILL). \n\nThe container exits with exit code 137, which is 128 plus signal 9 (SIGKILL). Exit code 143 is 128 plus signal 15 (SIGTERM) and usually indicates a graceful shutdown requested by Kubernetes, for example during a rolling update.",
+      "cross_encoder": 8.5429,
+      "cosine": 0.6255,
+      "term_coverage": 1.0
+    },
+    {
+      "id": "q02",
+      "question": "How long are idempotency keys stored by the payments platform?",
+      "relevant": true,
+      "answer": "The platform stores idempotency keys for 24 hours.",
+      "cross_encoder": 7.7075,
+      "cosine": 0.7111,
+      "term_coverage": 0.8
+    },
+    {
+      "id": "q03",
+      "question": "PAY-4012",
+      "relevant": true,
+      "answer": "Error PAY-4012 indicates that the card issuer declined the authorization because of a currency mismatch between the merchant account and the card.",
+      "cross_encoder": 7.3194,
+      "cosine": 0.5215,
+      "term_coverage": 1.0
+    },
+    {
+      "id": "q04",
+      "question": "When should GW_FAILOVER_SECONDARY be used?",
+      "relevant": true,
+      "answer": "If PAY-5031 exceeds 2 percent of authorizations over ten minutes, declare a SEV2 and switch traffic to the secondary acquirer using the gateway failover flag GW_FAILOVER_SECONDARY.",
+      "cross_encoder": 5.0832,
+      "cosine": 0.4735,
+      "term_coverage": 1.0
+    },
+    {
+      "id": "q05",
+      "question": "What does idx_scan in pg_stat_user_indexes tell me?",
+      "relevant": true,
+      "answer": "Unused indexes should be dropped; PostgreSQL exposes index usage counts in the `pg_stat_user_indexes` view, where an `idx_scan` value of zero over a long period indicates an index that is never read.",
+      "cross_encoder": 5.2312,
+      "cosine": 0.6467,
+      "term_coverage": 0.6667
+    },
+    {
+      "id": "q06",
+      "question": "How can a cache keep answering users quickly while it fetches a newer copy of a page in the background?",
+      "relevant": true,
+      "answer": "The `stale-while-revalidate` directive allows a cache to serve a stale response immediately while it revalidates in the background. \n\nThe `private` directive allows only the end user's browser to cache the response, not shared caches. The `stale-while-revalidate` directive allows a cache to serve a stale response immediately while it revalidates in the background. \n\nThe `immutable` directive tells browsers not to revalidate the asset even when the user reloads the page. Purging by surrogate key, also called cache tags, lets an application invalidate every page that depends on a product record with a single request, rather than enumerating URLs.",
+      "cross_encoder": 1.1083,
+      "cosine": 0.5183,
+      "term_coverage": 0.4
+    },
+    {
+      "id": "q07",
+      "question": "Why might adding many indexes make my inserts slower?",
+      "relevant": true,
+      "answer": "Every index introduces storage overhead and increases the cost of write operations, because each `INSERT`, `UPDATE` and `DELETE` must also modify every affected index. \n\nFor a boolean column where half of the rows are true, the optimizer will usually prefer a sequential scan, because reading half of the table through random index lookups is slower than reading it sequentially.",
+      "cross_encoder": 3.0227,
+      "cosine": 0.5923,
+      "term_coverage": 0.6
+    },
+    {
+      "id": "q08",
+      "question": "How can an algorithm allow short bursts of traffic but still enforce an average request rate?",
+      "relevant": true,
+      "answer": "Because the bucket can fill up to its capacity, the token bucket allows short bursts while enforcing a long-term average rate. The leaky bucket algorithm, by contrast, processes requests at a constant outflow rate and smooths bursts into a steady stream, queueing or dropping excess requests.",
+      "cross_encoder": 6.7251,
+      "cosine": 0.4168,
+      "term_coverage": 0.7
+    },
+    {
+      "id": "q09",
+      "question": "What is the difference between a liveness probe and a readiness probe?",
+      "relevant": true,
+      "answer": "A readiness probe decides whether a pod should receive traffic; a failing readiness probe removes the pod from Service endpoints without restarting it. A startup probe protects slow-starting applications: liveness and readiness checks are disabled until the startup probe succeeds. \n\nA liveness probe decides whether a container should be restarted; if it fails `failureThreshold` times in a row, the kubelet kills the container. A readiness probe decides whether a pod should receive traffic; a failing readiness probe removes the pod from Service endpoints without restarting it. \n\nCommon causes include a missing environment variable or config file, a failing database connection at startup, an incorrect container command, and a liveness probe that kills a slow-starting application.",
+      "cross_encoder": 8.0948,
+      "cosine": 0.6982,
+      "term_coverage": 0.75
+    },
+    {
+      "id": "q10",
+      "question": "What does the no-cache directive actually do?",
+      "relevant": true,
+      "answer": "The `no-cache` directive is frequently misunderstood: it does not prevent storage, it requires the cache to revalidate the response with the origin before every reuse.",
+      "cross_encoder": 7.8079,
+      "cosine": 0.7641,
+      "term_coverage": 1.0
+    },
+    {
+      "id": "q11",
+      "question": "What is HNSW and which parameters tune it?",
+      "relevant": true,
+      "answer": "HNSW, short for Hierarchical Navigable Small World, builds a multi-layer proximity graph in which upper layers contain few nodes with long-range links and lower layers contain all nodes with short-range links. The parameter `m` controls how many links each node keeps, and `ef_search` controls how many candidates are explored at query time; larger values improve recall at the cost of latency.",
+      "cross_encoder": 5.0212,
+      "cosine": 0.5096,
+      "term_coverage": 0.6667
+    },
+    {
+      "id": "q12",
+      "question": "Which HTTP status code and header should an API use to tell clients to slow down, and how does that relate to caching headers like Retry-After or Cache-Control?",
+      "relevant": true,
+      "answer": "When a client exceeds its limit, the API should respond with HTTP status `429 Too Many Requests`. The response should include a `Retry-After` header indicating how many seconds the client must wait before retrying. \n\nThe `Cache-Control` response header is the primary mechanism for controlling caching behaviour.",
+      "cross_encoder": 6.1474,
+      "cosine": 0.7712,
+      "term_coverage": 0.6667
+    },
+    {
+      "id": "q13",
+      "question": "Why does keyword search complement dense embeddings for queries containing error codes such as LEDG-7700?",
+      "relevant": true,
+      "answer": "An embedding model maps text to a dense vector of a few hundred to a few thousand dimensions, such that texts with similar meaning are mapped to nearby vectors. Embeddings capture paraphrases and synonyms: a query about \"lowering memory usage\" can match a passage that discusses \"reducing RAM consumption\" even though the two share no keywords. \n\nLexical retrieval with BM25 excels at exactly these queries, because it scores documents by matching terms weighted by inverse document frequency, so a rare token like an error code receives a very high weight. Hybrid search runs dense and lexical retrieval in parallel and merges the result lists. \n\nDense retrieval struggles with exact identifiers that the embedding model has never seen, such as error codes, product SKUs, function names and version numbers. A query for an internal code may retrieve passages about vaguely similar topics instead of the single passage containing the code.",
+      "cross_encoder": 3.2292,
+      "cosine": 0.5828,
+      "term_coverage": 0.7778
+    },
+    {
+      "id": "q14",
+      "question": "List the SEV1 obligations: acknowledgement time, escalation time, status update cadence and status page deadline.",
+      "relevant": true,
+      "answer": "During a SEV1, the incident commander posts a status update in the incident channel every 30 minutes and updates the public status page within 20 minutes of declaration. \n\nA SEV1 must be acknowledged by the on-call engineer within 5 minutes and escalated to the incident commander within 15 minutes.",
+      "cross_encoder": 2.4893,
+      "cosine": 0.6269,
+      "term_coverage": 0.4
+    },
+    {
+      "id": "q15",
+      "question": "How do I diagnose a pod in CrashLoopBackOff, and what are its common causes?",
+      "relevant": true,
+      "answer": "To diagnose it, run `kubectl logs <pod> --previous` to read the output of the container instance that crashed, and `kubectl describe pod <pod>` to see the last state, exit code and recent events. Common causes include a missing environment variable or config file, a failing database connection at startup, an incorrect container command, and a liveness probe that kills a slow-starting application.",
+      "cross_encoder": 6.4131,
+      "cosine": 0.6672,
+      "term_coverage": 0.8
+    },
+    {
+      "id": "q16",
+      "question": "How does Reciprocal Rank Fusion merge result lists and why does it not need score normalization?",
+      "relevant": true,
+      "answer": "Hybrid search runs dense and lexical retrieval in parallel and merges the result lists. Reciprocal Rank Fusion merges rankings using only rank positions: each document receives the sum of 1 divided by (k plus its rank) across lists, with k commonly set to 60. Because only ranks are used, RRF needs no score normalization between the incompatible cosine and BM25 scales.",
+      "cross_encoder": 8.3343,
+      "cosine": 0.6556,
+      "term_coverage": 0.875
+    },
+    {
+      "id": "q17",
+      "question": "What happens when the limit is exceeded?",
+      "relevant": true,
+      "answer": "When a client exceeds its limit, the API should respond with HTTP status `429 Too Many Requests`. \n\nWhen a container exceeds its memory limit, the Linux kernel out-of-memory killer terminates it and Kubernetes reports the reason `OOMKilled`.",
+      "cross_encoder": 5.4957,
+      "cosine": 0.3797,
+      "term_coverage": 1.0
+    },
+    {
+      "id": "q20",
+      "question": "Which Kubernetes version introduced sidecar containers as a stable feature?",
+      "relevant": false,
+      "answer": "When a container exceeds its memory limit, the Linux kernel out-of-memory killer terminates it and Kubernetes reports the reason `OOMKilled`. \n\nExit code 143 is 128 plus signal 15 (SIGTERM) and usually indicates a graceful shutdown requested by Kubernetes, for example during a rolling update. Kubernetes uses three probe types.",
+      "cross_encoder": -3.4769,
+      "cosine": 0.3836,
+      "term_coverage": 0.2857
+    }
+  ]
+}

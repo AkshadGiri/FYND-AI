@@ -9,9 +9,9 @@
 
 FYND RAG is a document research assistant. You upload documents and ask questions. It retrieves passages with four interchangeable strategies (dense vector search, BM25, Reciprocal Rank Fusion and cross-encoder reranking). It then generates an answer in which every factual paragraph carries an inline citation, and checks each citation separately: is it real, and does the cited passage actually support the claim? Retrieval quality is measured against a fixed evaluation dataset. RAGAS also runs when an evaluator LLM is configured.
 
-![Research chat: one question refused for lack of evidence, one answered with a checked citation](docs/images/chat.png)
+![Research chat: a question about an error code, and a follow-up answered from the same source](docs/images/chat.png)
 
-*The sample documents say nothing about gift cards, so the first question is refused instead of guessed. The second is answered with a citation that was checked against its source.*
+*"Is it retryable?" is understood as a question about PAY-4012. Each answer is quoted from a source, and its citation is checked against that source.*
 
 ---
 
@@ -29,8 +29,10 @@ FYND RAG handles each one: hybrid retrieval plus reranking for (1), an independe
 
 - **Ingestion:** PDF, DOCX, TXT and Markdown. Uploads are validated by extension, MIME type and content sniffing, and checked for duplicates by SHA-256. Text is cleaned and split into sentence-aware chunks (800 tokens, 120 overlap by default) that never cross a page boundary, so each citation resolves to exactly one page. Processing runs in the background, and an interrupted ingestion is picked up again after a restart.
 - **Four retrieval modes:** `vector`, `bm25`, `hybrid` (RRF) and `hybrid_rerank` (RRF + cross-encoder). All parameters come from environment variables or per-request overrides.
+- **Follow-up questions:** "Is it retryable?" is resolved against the conversation before retrieval. With an LLM the question is rewritten to stand alone; without one, the key terms of the previous question are added. Earlier answers are never used as evidence, and the inspector shows the rewritten query.
+- **Conversations:** every conversation has its own URL that survives a refresh and the Back button. Conversations can be renamed and deleted.
 - **Retrieval inspector:** shows the vector, BM25, RRF and cross-encoder results with their scores and original ranks, plus the exact context sent to the LLM.
-- **Strict inline citations:** the backend assigns citation numbers, and the LLM never invents source metadata.
+- **Strict inline citations:** the backend assigns citation numbers, and the LLM never invents source metadata. Answers render as Markdown with clickable citations; raw HTML is shown as text and remote images are not loaded.
 - **Citation validation:** a deterministic check for missing or invalid IDs, a lexical + semantic support score for each sentence, and an optional LLM entailment veto. A failed answer gets one regeneration with feedback. If it fails again, only verified paragraphs are kept and a warning is shown.
 - **Insufficient evidence:** if nothing is retrieved, or the top cross-encoder score is below a threshold, the LLM is not called at all.
 - **Evaluation:** Precision@K, Recall@K, Hit Rate@K, MRR and NDCG@K are implemented from scratch for every strategy. RAGAS adds Context Precision, Context Recall, Faithfulness and Answer Relevancy. Generation is also scored on abstention accuracy and citation coverage. Every run is persisted, comparable, and exportable to CSV or JSON.
@@ -41,8 +43,8 @@ FYND RAG handles each one: hybrid retrieval plus reranking for (1), an independe
 
 | | |
 |---|---|
-| ![Citation drawer](docs/images/citation.png) **Citations open their source.** Click a number to read the exact passage it refers to. | ![Retrieval inspector](docs/images/inspector.png) **Retrieval inspector.** The exact code `PAY-4012` scores 2.49 with the cross-encoder, and the next passage scores −11.0. |
-| ![Evaluation page](docs/images/evaluation.png) **Evaluation.** All four strategies on the same dataset. Metrics that were not measured show "—". | ![Documents page](docs/images/documents.png) **Documents.** Indexing status, chunk count and content hash for each file. |
+| ![Citation drawer](docs/images/citation.png) **Citations open their source.** Click a number to read the exact passage it refers to. | ![Retrieval inspector](docs/images/inspector.png) **Retrieval inspector.** The original question, the rewritten one, and every retrieval stage. |
+| ![Evaluation page](docs/images/evaluation.png) **Evaluation.** All four strategies on the same dataset. Metrics that were not measured show "—". | ![Documents page](docs/images/documents.png) **Documents.** A result for every uploaded file, with the reason if it was not accepted. |
 
 The screenshots show this repository's code running the free-tier image locally on [data/sample_documents](data/sample_documents), without an LLM key (extractive mode).
 
@@ -115,6 +117,8 @@ NDCG@K      = DCG@K / IDCG@K,  DCG = Σ rel_i / log2(i + 1)
 
 Edge cases: an empty retrieval scores 0. For questions with *no* relevant items (the insufficient-evidence questions), the retrieval metrics are undefined (`None`) and left out of the averages. Those questions are scored on **abstention accuracy** instead.
 
+**Follow-ups.** The dataset also has 9 follow-up cases (7 that depend on the previous question, 2 that stand alone). Each is retrieved twice, as typed and after resolving it against the conversation, and both scores are reported.
+
 **RAGAS** (`ragas` 0.4): `LLMContextPrecisionWithReference`, `LLMContextRecall`, `Faithfulness` and `ResponseRelevancy`, computed for the answerable questions. The evaluator LLM is set with `EVALUATOR_*` (falling back to `LLM_*`). Without credentials, RAGAS is reported as **skipped, with the reason**, and retrieval metrics still run. No value is ever estimated.
 
 ## Benchmark results
@@ -149,6 +153,26 @@ These numbers come from actually running `python -m app.cli evaluate` in the Doc
 
 The abstention miss is worth understanding. q20 ("Which Kubernetes version introduced sidecar containers?") is on-topic for the Kubernetes document, so the cross-encoder evidence check let it through. The extractive answer then quoted real, correctly cited Kubernetes sentences that do not answer the question. The citation validator passed it, because it verifies that each claim is *supported by its citation*, not that the answer *addresses the question*. An LLM generator would usually refuse here, and the RAGAS Answer Relevancy metric is designed to catch exactly this.
 
+**Later improvements to extractive answers** (2026-12-30, same questions and models, retrieval scores unchanged):
+
+| | Before | After |
+|---|---|---|
+| Labelled answer passages quoted, out of 28 | 21 | 24 |
+| Words quoted over all 20 questions | 1,684 | 1,104 |
+| Follow-ups, MRR (as typed → with the conversation) | – | 0.926 → 1.000 |
+
+Follow-up recall is 1.000 either way, because the sample corpus is small enough for most follow-ups to find their passage as typed. Only one of the 9 cases changed, so this shows that rewriting does no harm here rather than how much it helps on a large library.
+
+**Answer-relevance check: measured, not switched on.** `python -m app.cli relevance-check` tests whether a score could catch correctly cited answers that miss the question, such as q20. It compares 35 right answers with 101 wrong ones, 100 of which are answers to other questions:
+
+| Score of (question, answer) | AUC | Wrong answers caught without rejecting a right one |
+|---|---|---|
+| Cross-encoder | 0.997 | 93% |
+| Embedding cosine | 0.990 | 80% |
+| Share of question terms covered | 0.984 | 0% |
+
+The cross-encoder is the best candidate. All 17 right answers that the app generated scored above 1.1, and q20 scored −3.5. The proposal is to withhold extractive answers that score below 0, at the cost of one more cross-encoder call. It stays off because q20 is the only realistic wrong answer in the dataset: a threshold needs more unanswerable, on-topic questions first.
+
 **RAGAS:** *skipped* in this run (no evaluator key). Set `LLM_API_KEY` (or `EVALUATOR_API_KEY`) and re-run to measure Context Precision, Context Recall, Faithfulness and Answer Relevancy. No RAGAS numbers are reported here because none were measured.
 
 ## Evidence
@@ -159,18 +183,20 @@ Every claim below can be checked against a file in this repository or a command 
 |---|---|
 | Retrieval metrics are measured | [evaluation-run.json](docs/proof/evaluation-run.json) and [evaluation-run.csv](docs/proof/evaluation-run.csv): scores for every question and strategy, exported from the app |
 | Relevance is labelled by hand | [dataset.json](data/evaluation_dataset/dataset.json): 20 questions with the passages that answer them |
-| The tests pass | [test-results.txt](docs/proof/test-results.txt): 113 backend and 21 frontend tests, listed by name |
+| Follow-ups are resolved without treating earlier answers as evidence | [test_followups.py](backend/tests/test_followups.py) |
+| The answer-relevance numbers | [relevance-check.json](docs/proof/relevance-check.json) |
+| The tests pass | [test-results.txt](docs/proof/test-results.txt): 135 backend and 43 frontend tests, listed by name |
 | Users cannot see each other's data | [test_auth.py](backend/tests/test_auth.py) |
 | Rate limits cannot be bypassed with a forged `X-Forwarded-For`, and per-user limits hold under parallel requests | [test_security.py](backend/tests/test_security.py) |
 
-The exported run is a second, independent run from 2026-12-30 (`bd3de495`), made with the int8 models of the free-tier image under a 512 MB cap. It agrees closely with the table above:
+The exported run is a second, independent run from 2026-12-30 (`4e6e4539`), made with the int8 models of the free-tier image under a 512 MB cap. It agrees closely with the table above:
 
 | Strategy | Precision@5 | Recall@5 | Hit Rate@5 | MRR | NDCG@5 | Avg retrieval latency |
 |---|---|---|---|---|---|---|
-| Vector | 0.289 | 0.935 | 1.000 | 0.917 | 0.874 | 4 ms |
+| Vector | 0.289 | 0.935 | 1.000 | 0.917 | 0.874 | 6 ms |
 | BM25 | 0.411 | 0.903 | 0.944 | 0.889 | 0.866 | 0.3 ms |
-| Hybrid RRF | 0.300 | 0.949 | 1.000 | 0.907 | 0.896 | 5 ms |
-| **Hybrid RRF + Rerank** | 0.311 | 0.968 | 1.000 | 0.944 | 0.940 | 596 ms |
+| Hybrid RRF | 0.300 | 0.949 | 1.000 | 0.907 | 0.897 | 5 ms |
+| **Hybrid RRF + Rerank** | 0.311 | 0.968 | 1.000 | 0.944 | 0.940 | 545 ms |
 
 Check the live deployment yourself:
 
@@ -221,8 +247,8 @@ cd frontend && npm install && npm run dev   # http://localhost:5173, proxies /ap
 ### Tests
 
 ```bash
-cd backend && pytest        # 113 tests: ingestion, retrieval, RRF, reranking, citations, metrics, API, auth, isolation, limits
-cd frontend && npm test     # 21 tests: chat streaming, sessions, crash screen, citation rendering, formatting, CSP
+cd backend && pytest        # 135 tests: ingestion, retrieval, RRF, reranking, citations, follow-ups, metrics, API, auth, isolation, limits
+cd frontend && npm test     # 43 tests: chat streaming and URLs, history, uploads, Markdown and citations, sessions, crash screen, CSP
 ```
 
 The backend tests replace external dependencies with deterministic stand-ins: SQLite for PostgreSQL, embedded in-memory Qdrant (the real Qdrant query engine), a hashing embedder, a lexical reranker, a scripted LLM, and an `httpx.MockTransport` for the OpenAI-compatible client. Integration tests drive the full HTTP flow: upload → background ingestion → inspect → chat (blocking and SSE) → history → evaluation run → export → delete.
@@ -250,7 +276,7 @@ API credentials are only ever read on the server; the frontend never sees them.
 
 ## Accounts, privacy and admin
 
-- **Email + password sign-in.** Passwords are hashed with scrypt (stdlib, per-user salt). Sessions are HS256 JWTs sent as `Authorization: Bearer`, valid for 7 days. Every request rechecks the account against the database, so disabling a user, changing a password or "sign out everywhere" takes effect immediately. Login and signup have their own stricter rate limit, repeated failures for one email are throttled across all clients, and unknown emails are treated exactly like wrong passwords.
+- **Email + password sign-in.** Passwords need at least 10 characters (existing shorter ones still sign in) and are hashed with scrypt (stdlib, per-user salt). Sessions are HS256 JWTs sent as `Authorization: Bearer`, valid for 7 days. Every request rechecks the account against the database, so disabling a user, changing a password or "sign out everywhere" takes effect immediately. Login and signup have their own stricter rate limit, repeated failures for one email are throttled across all clients, and unknown emails are treated exactly like wrong passwords.
 - **Per-user data.** Each document and conversation belongs to an account. Retrieval filters by owner in both Qdrant and BM25, so one user's questions can never surface another user's passages. Another user's document or conversation returns 404, which doesn't reveal whether it exists. Duplicate detection is per user.
 - **Admin.** The account in `ADMIN_EMAIL`/`ADMIN_PASSWORD` is created (or promoted) at startup. Admins get an **Admin** page that lists every user with their activity (documents, conversations, questions, last active). From there an admin can open a user to see their documents and full chat history, disable or re-enable the account, and view system-wide usage and latency. Evaluation runs, Prometheus metrics and pipeline configuration are admin-only.
 - **Disclosure.** The signup form tells users that administrators can see their documents and chats. Keep that notice if you deploy this for other people.
@@ -268,7 +294,7 @@ This setup needs no credit card. PostgreSQL is the single source of truth: it st
 | API | Render (Docker, [render.yaml](render.yaml)) | 512 MB RAM. Sleeps after 15 min idle, and the first request after that takes ~1 min. |
 | Frontend | Vercel ([frontend/vercel.json](frontend/vercel.json)) | Static build that calls the API directly via `VITE_API_URL`. |
 
-To fit 512 MB, [backend/Dockerfile.render](backend/Dockerfile.render) runs the same two MiniLM models through ONNX Runtime ([fastembed](https://github.com/qdrant/fastembed)) instead of PyTorch, in their int8-quantised builds (`ONNX_INT8=true`). Measured in that image under a 512 MB cap: about 190 MB idle, and 449 MB peak while ingesting the six sample documents, answering questions and then running the full benchmark. Quality matched the fp32 models: hybrid + rerank scored R@5 0.968, MRR 0.944 and NDCG@5 0.940 (vs 0.968 / 0.944 / 0.941 above).
+To fit 512 MB, [backend/Dockerfile.render](backend/Dockerfile.render) runs the same two MiniLM models through ONNX Runtime ([fastembed](https://github.com/qdrant/fastembed)) instead of PyTorch, in their int8-quantised builds (`ONNX_INT8=true`). Measured in that image under a 512 MB cap: about 190 MB idle, and 445 MB peak while ingesting the six sample documents, answering questions and then running the full benchmark. Quality matched the fp32 models: hybrid + rerank scored R@5 0.968, MRR 0.944 and NDCG@5 0.940 (vs 0.968 / 0.944 / 0.941 above).
 
 Steps:
 
@@ -284,11 +310,13 @@ Steps:
 | POST | `/api/documents/upload` | Multipart upload → 202, ingestion runs in the background (409 on duplicate) |
 | GET | `/api/documents` | Paginated list (`limit`, `offset`, `status`) |
 | GET | `/api/documents/{id}` | Metadata and all chunks |
+| GET | `/api/documents/limits` | Allowed types, maximum file size and the caller's remaining quota |
 | DELETE | `/api/documents/{id}` | Removes the document from PostgreSQL, Qdrant, BM25 and disk |
 | POST | `/api/documents/{id}/reindex` | Re-parse and re-index (idempotent) |
 | POST | `/api/chat/query` | Answer + citations + validation + timings + full retrieval trace |
 | POST | `/api/chat/stream` | SSE: `meta`, `retrieval`, `sources`, `token`*, `validating`, `final` \| `error` |
-| GET | `/api/chat/history` | Conversations with messages (`conversation_id` for one) |
+| GET | `/api/chat/history` | Paginated conversations (`conversation_id` for one, `include_messages=false` for titles only) |
+| PATCH/DELETE | `/api/chat/conversations/{id}` | Rename or delete a conversation (owner only) |
 | POST | `/api/retrieval/search` | Final ranked chunks for a mode |
 | POST | `/api/retrieval/inspect` | Every pipeline stage |
 | POST | `/api/evaluation/run` | Start a benchmark (strategies, K, generation on/off, chunking) |
@@ -320,8 +348,8 @@ The interface is dark-first, built from charcoal surfaces with a single violet a
 ## Limitations
 
 - **Small benchmark.** 20 questions over 6 documents is a sanity benchmark, not a statistically strong one: a single question moves a metric by about 0.05.
-- **Support is not relevance.** The validator checks that cited passages back each claim, not that the answer addresses the question (see the q20 result above). Answer relevance is measured by RAGAS when it is configured.
-- **Extractive answers can wander.** Without an LLM key the app quotes the best-matching sentences, and some answers include correctly cited sentences from unrelated documents. "Citations verified" means the quotes match their sources, not that they all address the question.
+- **Support is not relevance.** "Citations match sources" means that cited passages back each claim, not that the answer addresses the question (see q20 above). RAGAS measures answer relevance when it is configured; a built-in check is measured but not switched on.
+- **Extractive answers can still wander.** Without an LLM key the app quotes sentences that share enough of the question's key terms. Some answers still include a correctly cited sentence that is beside the point.
 - **Wrong refusals happen.** "What is HNSW and which parameters tune it?" is refused on the live index settings although the sample primer covers HNSW: its document is a single large chunk, and the cross-encoder scores it below the threshold.
 - **CPU reranking latency.** The cross-encoder dominates query latency on CPU (about 1.2–1.7 s at 800-token chunks).
 - **Heuristic support scoring.** The lexical/semantic score can accept a paraphrase that subtly contradicts its source; enable LLM entailment for stricter checks.
@@ -331,11 +359,11 @@ The interface is dark-first, built from charcoal surfaces with a single violet a
 - **No OCR.** Scanned PDFs are rejected with a clear message.
 - **Approximate token counts.** Chunk token counts use a word/punctuation regex, not the embedding model's tokenizer.
 - **TruLens** is not integrated (RAGAS is the evaluation framework).
-- **Stateless questions.** Each question is retrieved and answered on its own. Conversation history is stored and displayed but not used as context, so follow-up questions should be self-contained.
+- **Follow-ups without an LLM are simple.** Key terms come from the previous question only, chosen by word patterns such as "it" or "that". A follow-up that refers to something in an *answer* is not resolved. LLM rewriting is tested with a scripted model, not measured with a real one.
 
 ## Future improvements
 
-Query rewriting and multi-query retrieval for ambiguous questions; a learned fusion weight alongside RRF; claim-level NLI models for citation support; OCR via Tesseract; Redis-backed BM25 and rate limiting for horizontal scaling; email verification; larger, human-annotated evaluation sets with confidence intervals.
+Multi-query retrieval for ambiguous questions; a learned fusion weight alongside RRF; claim-level NLI models for citation support; OCR via Tesseract; Redis-backed BM25 and rate limiting for horizontal scaling; email verification; larger, human-annotated evaluation sets with confidence intervals.
 
 ## References
 

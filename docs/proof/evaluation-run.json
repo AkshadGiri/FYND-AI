@@ -1,362 +1,557 @@
 {
   "run": {
-    "id": "bd3de495-862e-42af-97b2-050cee0ef025",
-    "dataset_version": "fynd-rag-core@1.0.0",
+    "id": "4e6e4539-cedc-45b2-8497-97ffffafb3d3",
+    "dataset_version": "fynd-rag-core@1.1.0",
     "configuration": {
-      "rrf_k": 60,
-      "top_k": 5,
-      "llm_model": null,
-      "bm25_top_k": 10,
-      "chunk_size": 220,
       "strategies": [
         "vector",
         "bm25",
         "hybrid",
         "hybrid_rerank"
       ],
-      "vector_top_k": 10,
-      "chunk_overlap": 40,
-      "reranker_model": "fynd/ms-marco-MiniLM-L-6-v2-int8",
-      "embedding_model": "fynd/all-MiniLM-L6-v2-int8",
-      "evaluator_model": null,
-      "rerank_candidates": 20,
+      "top_k": 5,
       "include_generation": true,
-      "generation_strategy": "hybrid_rerank"
+      "generation_strategy": "hybrid_rerank",
+      "chunk_size": 220,
+      "chunk_overlap": 40,
+      "vector_top_k": 10,
+      "bm25_top_k": 10,
+      "rrf_k": 60,
+      "rerank_candidates": 20,
+      "embedding_model": "fynd/all-MiniLM-L6-v2-int8",
+      "reranker_model": "fynd/ms-marco-MiniLM-L-6-v2-int8",
+      "llm_model": null,
+      "evaluator_model": null
     },
     "metrics": {
       "k": 5,
-      "ragas": {
-        "reason": "No evaluator LLM configured (set EVALUATOR_API_KEY or LLM_API_KEY).",
-        "status": "skipped"
-      },
-      "corpus": {
-        "chunks": 20,
-        "documents": 6
-      },
-      "questions": 20,
       "retrieval": {
-        "bm25": {
-          "mrr": 0.8889,
-          "ndcg@5": 0.8659,
-          "status": "completed",
-          "recall@5": 0.9028,
-          "hit_rate@5": 0.9444,
-          "precision@5": 0.4111,
-          "by_query_type": {
-            "semantic": {
-              "mrr": 0.8333,
-              "ndcg@5": 0.877,
-              "recall@5": 1.0,
-              "hit_rate@5": 1.0,
-              "precision@5": 0.2667,
-              "evaluated_questions": 3
-            },
-            "ambiguous": {
-              "mrr": 0.5,
-              "ndcg@5": 0.4024,
-              "recall@5": 0.375,
-              "hit_rate@5": 0.5,
-              "precision@5": 0.3,
-              "evaluated_questions": 2
-            },
-            "multi_chunk": {
-              "mrr": 1.0,
-              "ndcg@5": 0.871,
-              "recall@5": 0.8333,
-              "hit_rate@5": 1.0,
-              "precision@5": 0.4667,
-              "evaluated_questions": 3
-            },
-            "exact_keyword": {
-              "mrr": 1.0,
-              "ndcg@5": 1.0,
-              "recall@5": 1.0,
-              "hit_rate@5": 1.0,
-              "precision@5": 0.4667,
-              "evaluated_questions": 3
-            },
-            "direct_factual": {
-              "mrr": 0.75,
-              "ndcg@5": 0.8155,
-              "recall@5": 1.0,
-              "hit_rate@5": 1.0,
-              "precision@5": 0.3,
-              "evaluated_questions": 2
-            },
-            "multi_document": {
-              "mrr": 1.0,
-              "ndcg@5": 0.953,
-              "recall@5": 1.0,
-              "hit_rate@5": 1.0,
-              "precision@5": 0.5,
-              "evaluated_questions": 2
-            },
-            "insufficient_evidence": {
-              "mrr": null,
-              "ndcg@5": null,
-              "recall@5": null,
-              "hit_rate@5": null,
-              "precision@5": null,
-              "evaluated_questions": 0
-            },
-            "technical_terminology": {
-              "mrr": 1.0,
-              "ndcg@5": 1.0,
-              "recall@5": 1.0,
-              "hit_rate@5": 1.0,
-              "precision@5": 0.5333,
-              "evaluated_questions": 3
-            }
-          },
-          "avg_latency_ms": 0.29,
-          "evaluated_questions": 18
-        },
-        "hybrid": {
-          "mrr": 0.9074,
-          "ndcg@5": 0.8965,
-          "status": "completed",
-          "recall@5": 0.9491,
-          "hit_rate@5": 1.0,
-          "precision@5": 0.3,
-          "by_query_type": {
-            "semantic": {
-              "mrr": 0.8333,
-              "ndcg@5": 0.877,
-              "recall@5": 1.0,
-              "hit_rate@5": 1.0,
-              "precision@5": 0.2667,
-              "evaluated_questions": 3
-            },
-            "ambiguous": {
-              "mrr": 0.6667,
-              "ndcg@5": 0.6019,
-              "recall@5": 0.7083,
-              "hit_rate@5": 1.0,
-              "precision@5": 0.5,
-              "evaluated_questions": 2
-            },
-            "multi_chunk": {
-              "mrr": 1.0,
-              "ndcg@5": 1.0,
-              "recall@5": 1.0,
-              "hit_rate@5": 1.0,
-              "precision@5": 0.2667,
-              "evaluated_questions": 3
-            },
-            "exact_keyword": {
-              "mrr": 1.0,
-              "ndcg@5": 1.0,
-              "recall@5": 1.0,
-              "hit_rate@5": 1.0,
-              "precision@5": 0.2,
-              "evaluated_questions": 3
-            },
-            "direct_factual": {
-              "mrr": 0.75,
-              "ndcg@5": 0.8155,
-              "recall@5": 1.0,
-              "hit_rate@5": 1.0,
-              "precision@5": 0.3,
-              "evaluated_questions": 2
-            },
-            "multi_document": {
-              "mrr": 1.0,
-              "ndcg@5": 0.8357,
-              "recall@5": 0.8333,
-              "hit_rate@5": 1.0,
-              "precision@5": 0.4,
-              "evaluated_questions": 2
-            },
-            "insufficient_evidence": {
-              "mrr": null,
-              "ndcg@5": null,
-              "recall@5": null,
-              "hit_rate@5": null,
-              "precision@5": null,
-              "evaluated_questions": 0
-            },
-            "technical_terminology": {
-              "mrr": 1.0,
-              "ndcg@5": 1.0,
-              "recall@5": 1.0,
-              "hit_rate@5": 1.0,
-              "precision@5": 0.2667,
-              "evaluated_questions": 3
-            }
-          },
-          "avg_latency_ms": 4.88,
-          "evaluated_questions": 18
-        },
         "vector": {
+          "hit_rate@5": 1.0,
           "mrr": 0.9167,
           "ndcg@5": 0.8743,
-          "status": "completed",
-          "recall@5": 0.9352,
-          "hit_rate@5": 1.0,
           "precision@5": 0.2889,
+          "recall@5": 0.9352,
+          "evaluated_questions": 18,
+          "avg_latency_ms": 6.49,
           "by_query_type": {
-            "semantic": {
-              "mrr": 0.6667,
-              "ndcg@5": 0.7748,
-              "recall@5": 1.0,
-              "hit_rate@5": 1.0,
-              "precision@5": 0.2667,
-              "evaluated_questions": 3
-            },
-            "ambiguous": {
-              "mrr": 1.0,
-              "ndcg@5": 0.7714,
-              "recall@5": 0.75,
-              "hit_rate@5": 1.0,
-              "precision@5": 0.5,
-              "evaluated_questions": 2
-            },
-            "multi_chunk": {
-              "mrr": 1.0,
-              "ndcg@5": 1.0,
-              "recall@5": 1.0,
-              "hit_rate@5": 1.0,
-              "precision@5": 0.2667,
-              "evaluated_questions": 3
-            },
-            "exact_keyword": {
-              "mrr": 1.0,
-              "ndcg@5": 1.0,
-              "recall@5": 1.0,
-              "hit_rate@5": 1.0,
-              "precision@5": 0.2,
-              "evaluated_questions": 3
-            },
             "direct_factual": {
+              "hit_rate@5": 1.0,
               "mrr": 0.75,
               "ndcg@5": 0.8155,
-              "recall@5": 1.0,
-              "hit_rate@5": 1.0,
               "precision@5": 0.3,
+              "recall@5": 1.0,
               "evaluated_questions": 2
             },
-            "multi_document": {
-              "mrr": 1.0,
-              "ndcg@5": 0.6945,
-              "recall@5": 0.6667,
+            "exact_keyword": {
               "hit_rate@5": 1.0,
-              "precision@5": 0.3,
-              "evaluated_questions": 2
-            },
-            "insufficient_evidence": {
-              "mrr": null,
-              "ndcg@5": null,
-              "recall@5": null,
-              "hit_rate@5": null,
-              "precision@5": null,
-              "evaluated_questions": 0
-            },
-            "technical_terminology": {
-              "mrr": 1.0,
-              "ndcg@5": 0.9501,
-              "recall@5": 1.0,
-              "hit_rate@5": 1.0,
-              "precision@5": 0.2667,
-              "evaluated_questions": 3
-            }
-          },
-          "avg_latency_ms": 4.49,
-          "evaluated_questions": 18
-        },
-        "hybrid_rerank": {
-          "mrr": 0.9444,
-          "ndcg@5": 0.9397,
-          "status": "completed",
-          "recall@5": 0.9676,
-          "hit_rate@5": 1.0,
-          "precision@5": 0.3111,
-          "by_query_type": {
-            "semantic": {
               "mrr": 1.0,
               "ndcg@5": 1.0,
+              "precision@5": 0.2,
               "recall@5": 1.0,
-              "hit_rate@5": 1.0,
-              "precision@5": 0.2667,
               "evaluated_questions": 3
             },
-            "ambiguous": {
-              "mrr": 0.75,
-              "ndcg@5": 0.7082,
-              "recall@5": 0.875,
+            "semantic": {
               "hit_rate@5": 1.0,
-              "precision@5": 0.6,
+              "mrr": 0.6667,
+              "ndcg@5": 0.7748,
+              "precision@5": 0.2667,
+              "recall@5": 1.0,
+              "evaluated_questions": 3
+            },
+            "technical_terminology": {
+              "hit_rate@5": 1.0,
+              "mrr": 1.0,
+              "ndcg@5": 0.9501,
+              "precision@5": 0.2667,
+              "recall@5": 1.0,
+              "evaluated_questions": 3
+            },
+            "multi_document": {
+              "hit_rate@5": 1.0,
+              "mrr": 1.0,
+              "ndcg@5": 0.6945,
+              "precision@5": 0.3,
+              "recall@5": 0.6667,
               "evaluated_questions": 2
             },
             "multi_chunk": {
+              "hit_rate@5": 1.0,
               "mrr": 1.0,
               "ndcg@5": 1.0,
-              "recall@5": 1.0,
-              "hit_rate@5": 1.0,
               "precision@5": 0.2667,
+              "recall@5": 1.0,
               "evaluated_questions": 3
             },
-            "exact_keyword": {
+            "ambiguous": {
+              "hit_rate@5": 1.0,
               "mrr": 1.0,
-              "ndcg@5": 1.0,
-              "recall@5": 1.0,
-              "hit_rate@5": 1.0,
-              "precision@5": 0.2,
-              "evaluated_questions": 3
-            },
-            "direct_factual": {
-              "mrr": 1.0,
-              "ndcg@5": 1.0,
-              "recall@5": 1.0,
-              "hit_rate@5": 1.0,
-              "precision@5": 0.3,
-              "evaluated_questions": 2
-            },
-            "multi_document": {
-              "mrr": 0.75,
-              "ndcg@5": 0.7491,
-              "recall@5": 0.8333,
-              "hit_rate@5": 1.0,
-              "precision@5": 0.4,
+              "ndcg@5": 0.7714,
+              "precision@5": 0.5,
+              "recall@5": 0.75,
               "evaluated_questions": 2
             },
             "insufficient_evidence": {
+              "hit_rate@5": null,
               "mrr": null,
               "ndcg@5": null,
-              "recall@5": null,
-              "hit_rate@5": null,
               "precision@5": null,
+              "recall@5": null,
               "evaluated_questions": 0
-            },
-            "technical_terminology": {
-              "mrr": 1.0,
-              "ndcg@5": 1.0,
-              "recall@5": 1.0,
-              "hit_rate@5": 1.0,
-              "precision@5": 0.2667,
-              "evaluated_questions": 3
             }
           },
-          "avg_latency_ms": 596.37,
-          "evaluated_questions": 18
+          "status": "completed"
+        },
+        "bm25": {
+          "hit_rate@5": 0.9444,
+          "mrr": 0.8889,
+          "ndcg@5": 0.8659,
+          "precision@5": 0.4111,
+          "recall@5": 0.9028,
+          "evaluated_questions": 18,
+          "avg_latency_ms": 0.25,
+          "by_query_type": {
+            "direct_factual": {
+              "hit_rate@5": 1.0,
+              "mrr": 0.75,
+              "ndcg@5": 0.8155,
+              "precision@5": 0.3,
+              "recall@5": 1.0,
+              "evaluated_questions": 2
+            },
+            "exact_keyword": {
+              "hit_rate@5": 1.0,
+              "mrr": 1.0,
+              "ndcg@5": 1.0,
+              "precision@5": 0.4667,
+              "recall@5": 1.0,
+              "evaluated_questions": 3
+            },
+            "semantic": {
+              "hit_rate@5": 1.0,
+              "mrr": 0.8333,
+              "ndcg@5": 0.877,
+              "precision@5": 0.2667,
+              "recall@5": 1.0,
+              "evaluated_questions": 3
+            },
+            "technical_terminology": {
+              "hit_rate@5": 1.0,
+              "mrr": 1.0,
+              "ndcg@5": 1.0,
+              "precision@5": 0.5333,
+              "recall@5": 1.0,
+              "evaluated_questions": 3
+            },
+            "multi_document": {
+              "hit_rate@5": 1.0,
+              "mrr": 1.0,
+              "ndcg@5": 0.953,
+              "precision@5": 0.5,
+              "recall@5": 1.0,
+              "evaluated_questions": 2
+            },
+            "multi_chunk": {
+              "hit_rate@5": 1.0,
+              "mrr": 1.0,
+              "ndcg@5": 0.871,
+              "precision@5": 0.4667,
+              "recall@5": 0.8333,
+              "evaluated_questions": 3
+            },
+            "ambiguous": {
+              "hit_rate@5": 0.5,
+              "mrr": 0.5,
+              "ndcg@5": 0.4024,
+              "precision@5": 0.3,
+              "recall@5": 0.375,
+              "evaluated_questions": 2
+            },
+            "insufficient_evidence": {
+              "hit_rate@5": null,
+              "mrr": null,
+              "ndcg@5": null,
+              "precision@5": null,
+              "recall@5": null,
+              "evaluated_questions": 0
+            }
+          },
+          "status": "completed"
+        },
+        "hybrid": {
+          "hit_rate@5": 1.0,
+          "mrr": 0.9074,
+          "ndcg@5": 0.8965,
+          "precision@5": 0.3,
+          "recall@5": 0.9491,
+          "evaluated_questions": 18,
+          "avg_latency_ms": 5.47,
+          "by_query_type": {
+            "direct_factual": {
+              "hit_rate@5": 1.0,
+              "mrr": 0.75,
+              "ndcg@5": 0.8155,
+              "precision@5": 0.3,
+              "recall@5": 1.0,
+              "evaluated_questions": 2
+            },
+            "exact_keyword": {
+              "hit_rate@5": 1.0,
+              "mrr": 1.0,
+              "ndcg@5": 1.0,
+              "precision@5": 0.2,
+              "recall@5": 1.0,
+              "evaluated_questions": 3
+            },
+            "semantic": {
+              "hit_rate@5": 1.0,
+              "mrr": 0.8333,
+              "ndcg@5": 0.877,
+              "precision@5": 0.2667,
+              "recall@5": 1.0,
+              "evaluated_questions": 3
+            },
+            "technical_terminology": {
+              "hit_rate@5": 1.0,
+              "mrr": 1.0,
+              "ndcg@5": 1.0,
+              "precision@5": 0.2667,
+              "recall@5": 1.0,
+              "evaluated_questions": 3
+            },
+            "multi_document": {
+              "hit_rate@5": 1.0,
+              "mrr": 1.0,
+              "ndcg@5": 0.8357,
+              "precision@5": 0.4,
+              "recall@5": 0.8333,
+              "evaluated_questions": 2
+            },
+            "multi_chunk": {
+              "hit_rate@5": 1.0,
+              "mrr": 1.0,
+              "ndcg@5": 1.0,
+              "precision@5": 0.2667,
+              "recall@5": 1.0,
+              "evaluated_questions": 3
+            },
+            "ambiguous": {
+              "hit_rate@5": 1.0,
+              "mrr": 0.6667,
+              "ndcg@5": 0.6019,
+              "precision@5": 0.5,
+              "recall@5": 0.7083,
+              "evaluated_questions": 2
+            },
+            "insufficient_evidence": {
+              "hit_rate@5": null,
+              "mrr": null,
+              "ndcg@5": null,
+              "precision@5": null,
+              "recall@5": null,
+              "evaluated_questions": 0
+            }
+          },
+          "status": "completed"
+        },
+        "hybrid_rerank": {
+          "hit_rate@5": 1.0,
+          "mrr": 0.9444,
+          "ndcg@5": 0.9397,
+          "precision@5": 0.3111,
+          "recall@5": 0.9676,
+          "evaluated_questions": 18,
+          "avg_latency_ms": 545.16,
+          "by_query_type": {
+            "direct_factual": {
+              "hit_rate@5": 1.0,
+              "mrr": 1.0,
+              "ndcg@5": 1.0,
+              "precision@5": 0.3,
+              "recall@5": 1.0,
+              "evaluated_questions": 2
+            },
+            "exact_keyword": {
+              "hit_rate@5": 1.0,
+              "mrr": 1.0,
+              "ndcg@5": 1.0,
+              "precision@5": 0.2,
+              "recall@5": 1.0,
+              "evaluated_questions": 3
+            },
+            "semantic": {
+              "hit_rate@5": 1.0,
+              "mrr": 1.0,
+              "ndcg@5": 1.0,
+              "precision@5": 0.2667,
+              "recall@5": 1.0,
+              "evaluated_questions": 3
+            },
+            "technical_terminology": {
+              "hit_rate@5": 1.0,
+              "mrr": 1.0,
+              "ndcg@5": 1.0,
+              "precision@5": 0.2667,
+              "recall@5": 1.0,
+              "evaluated_questions": 3
+            },
+            "multi_document": {
+              "hit_rate@5": 1.0,
+              "mrr": 0.75,
+              "ndcg@5": 0.7491,
+              "precision@5": 0.4,
+              "recall@5": 0.8333,
+              "evaluated_questions": 2
+            },
+            "multi_chunk": {
+              "hit_rate@5": 1.0,
+              "mrr": 1.0,
+              "ndcg@5": 1.0,
+              "precision@5": 0.2667,
+              "recall@5": 1.0,
+              "evaluated_questions": 3
+            },
+            "ambiguous": {
+              "hit_rate@5": 1.0,
+              "mrr": 0.75,
+              "ndcg@5": 0.7082,
+              "precision@5": 0.6,
+              "recall@5": 0.875,
+              "evaluated_questions": 2
+            },
+            "insufficient_evidence": {
+              "hit_rate@5": null,
+              "mrr": null,
+              "ndcg@5": null,
+              "precision@5": null,
+              "recall@5": null,
+              "evaluated_questions": 0
+            }
+          },
+          "status": "completed"
         }
       },
       "generation": {
-        "mode": "extractive",
         "status": "completed",
         "strategy": "hybrid_rerank",
+        "mode": "extractive",
         "verified_rate": 0.9,
-        "avg_generation_ms": 0.94,
+        "failed_validation_rate": 0.0,
         "citation_coverage": 1.0,
         "abstention_accuracy": 0.5,
-        "failed_validation_rate": 0.0,
-        "answer_rate_on_answerable": 0.9444
+        "answer_rate_on_answerable": 0.9444,
+        "avg_generation_ms": 1.58
       },
+      "ragas": {
+        "status": "skipped",
+        "reason": "No evaluator LLM configured (set EVALUATOR_API_KEY or LLM_API_KEY)."
+      },
+      "follow_ups": {
+        "status": "completed",
+        "strategy": "hybrid_rerank",
+        "method": "key_terms",
+        "cases": 9,
+        "without_context": {
+          "hit_rate@5": 1.0,
+          "mrr": 0.9259,
+          "ndcg@5": 0.9523,
+          "precision@5": 0.2667,
+          "recall@5": 1.0,
+          "evaluated_questions": 9
+        },
+        "with_context": {
+          "hit_rate@5": 1.0,
+          "mrr": 1.0,
+          "ndcg@5": 1.0,
+          "precision@5": 0.2667,
+          "recall@5": 1.0,
+          "evaluated_questions": 9
+        },
+        "details": [
+          {
+            "id": "f01",
+            "question": "Is it retryable?",
+            "query": "Is it retryable? PAY-4012",
+            "without_context": {
+              "precision@5": 0.2,
+              "recall@5": 1.0,
+              "hit_rate@5": 1.0,
+              "mrr": 1.0,
+              "ndcg@5": 1.0
+            },
+            "with_context": {
+              "precision@5": 0.2,
+              "recall@5": 1.0,
+              "hit_rate@5": 1.0,
+              "mrr": 1.0,
+              "ndcg@5": 1.0
+            }
+          },
+          {
+            "id": "f02",
+            "question": "How is it different from a readiness probe?",
+            "query": "How is it different from a readiness probe? liveness",
+            "without_context": {
+              "precision@5": 0.4,
+              "recall@5": 1.0,
+              "hit_rate@5": 1.0,
+              "mrr": 1.0,
+              "ndcg@5": 1.0
+            },
+            "with_context": {
+              "precision@5": 0.4,
+              "recall@5": 1.0,
+              "hit_rate@5": 1.0,
+              "mrr": 1.0,
+              "ndcg@5": 1.0
+            }
+          },
+          {
+            "id": "f03",
+            "question": "Does it allow bursts?",
+            "query": "Does it allow bursts? token bucket algorithm",
+            "without_context": {
+              "precision@5": 0.2,
+              "recall@5": 1.0,
+              "hit_rate@5": 1.0,
+              "mrr": 1.0,
+              "ndcg@5": 1.0
+            },
+            "with_context": {
+              "precision@5": 0.2,
+              "recall@5": 1.0,
+              "hit_rate@5": 1.0,
+              "mrr": 1.0,
+              "ndcg@5": 1.0
+            }
+          },
+          {
+            "id": "f04",
+            "question": "Which parameters tune it?",
+            "query": "Which parameters tune it? HNSW",
+            "without_context": {
+              "precision@5": 0.2,
+              "recall@5": 1.0,
+              "hit_rate@5": 1.0,
+              "mrr": 1.0,
+              "ndcg@5": 1.0
+            },
+            "with_context": {
+              "precision@5": 0.2,
+              "recall@5": 1.0,
+              "hit_rate@5": 1.0,
+              "mrr": 1.0,
+              "ndcg@5": 1.0
+            }
+          },
+          {
+            "id": "f05",
+            "question": "How quickly must it be acknowledged?",
+            "query": "How quickly must it be acknowledged? SEV1 incident",
+            "without_context": {
+              "precision@5": 0.2,
+              "recall@5": 1.0,
+              "hit_rate@5": 1.0,
+              "mrr": 1.0,
+              "ndcg@5": 1.0
+            },
+            "with_context": {
+              "precision@5": 0.2,
+              "recall@5": 1.0,
+              "hit_rate@5": 1.0,
+              "mrr": 1.0,
+              "ndcg@5": 1.0
+            }
+          },
+          {
+            "id": "f06",
+            "question": "When would I use that?",
+            "query": "When would I use that? stale-while-revalidate directive",
+            "without_context": {
+              "precision@5": 0.4,
+              "recall@5": 1.0,
+              "hit_rate@5": 1.0,
+              "mrr": 0.3333333333333333,
+              "ndcg@5": 0.5706417189553201
+            },
+            "with_context": {
+              "precision@5": 0.4,
+              "recall@5": 1.0,
+              "hit_rate@5": 1.0,
+              "mrr": 1.0,
+              "ndcg@5": 1.0
+            }
+          },
+          {
+            "id": "f07",
+            "question": "Why does that not need normalization?",
+            "query": "Why does that not need normalization? k Reciprocal Rank Fusion",
+            "without_context": {
+              "precision@5": 0.2,
+              "recall@5": 1.0,
+              "hit_rate@5": 1.0,
+              "mrr": 1.0,
+              "ndcg@5": 1.0
+            },
+            "with_context": {
+              "precision@5": 0.2,
+              "recall@5": 1.0,
+              "hit_rate@5": 1.0,
+              "mrr": 1.0,
+              "ndcg@5": 1.0
+            }
+          },
+          {
+            "id": "f08",
+            "question": "How does a covering index avoid visiting the table?",
+            "query": "How does a covering index avoid visiting the table?",
+            "without_context": {
+              "precision@5": 0.2,
+              "recall@5": 1.0,
+              "hit_rate@5": 1.0,
+              "mrr": 1.0,
+              "ndcg@5": 1.0
+            },
+            "with_context": {
+              "precision@5": 0.2,
+              "recall@5": 1.0,
+              "hit_rate@5": 1.0,
+              "mrr": 1.0,
+              "ndcg@5": 1.0
+            }
+          },
+          {
+            "id": "f09",
+            "question": "What exit code does an OOMKilled container have?",
+            "query": "What exit code does an OOMKilled container have?",
+            "without_context": {
+              "precision@5": 0.4,
+              "recall@5": 1.0,
+              "hit_rate@5": 1.0,
+              "mrr": 1.0,
+              "ndcg@5": 1.0
+            },
+            "with_context": {
+              "precision@5": 0.4,
+              "recall@5": 1.0,
+              "hit_rate@5": 1.0,
+              "mrr": 1.0,
+              "ndcg@5": 1.0
+            }
+          }
+        ]
+      },
+      "corpus": {
+        "documents": 6,
+        "chunks": 20
+      },
+      "questions": 20,
       "dataset_warnings": {}
     },
     "status": "completed",
     "error": null,
-    "created_at": "2026-12-29T21:09:42.778895Z",
-    "completed_at": "2026-12-29T21:10:01.731525Z"
+    "created_at": "2026-12-30T07:20:41.864243",
+    "completed_at": "2026-12-30T07:21:06.468852"
   },
   "results": [
     {
@@ -364,17 +559,17 @@
       "strategy": "bm25",
       "question": "What exit code does a container have when it is OOMKilled?",
       "retrieval_metrics": {
-        "mrr": 1.0,
-        "ndcg@5": 1.0,
+        "precision@5": 0.4,
         "recall@5": 1.0,
         "hit_rate@5": 1.0,
-        "latency_ms": 1.77,
-        "query_type": "direct_factual",
-        "precision@5": 0.4,
+        "mrr": 1.0,
+        "ndcg@5": 1.0,
         "relevant_chunk_ids": [
           "baab8a8d-3f88-5efd-ac33-af3fcce5663b",
           "d5b541b2-10fd-5290-950d-dedd6d33785b"
-        ]
+        ],
+        "query_type": "direct_factual",
+        "latency_ms": 0.4
       },
       "ragas_metrics": {},
       "generated_answer": null,
@@ -391,16 +586,16 @@
       "strategy": "bm25",
       "question": "How long are idempotency keys stored by the payments platform?",
       "retrieval_metrics": {
-        "mrr": 0.5,
-        "ndcg@5": 0.6309297535714575,
+        "precision@5": 0.2,
         "recall@5": 1.0,
         "hit_rate@5": 1.0,
-        "latency_ms": 0.18,
-        "query_type": "direct_factual",
-        "precision@5": 0.2,
+        "mrr": 0.5,
+        "ndcg@5": 0.6309297535714575,
         "relevant_chunk_ids": [
           "95a3ffa9-93f8-5041-9043-4ad2d5f9d288"
-        ]
+        ],
+        "query_type": "direct_factual",
+        "latency_ms": 0.46
       },
       "ragas_metrics": {},
       "generated_answer": null,
@@ -417,16 +612,16 @@
       "strategy": "bm25",
       "question": "PAY-4012",
       "retrieval_metrics": {
-        "mrr": 1.0,
-        "ndcg@5": 1.0,
+        "precision@5": 1.0,
         "recall@5": 1.0,
         "hit_rate@5": 1.0,
-        "latency_ms": 0.18,
-        "query_type": "exact_keyword",
-        "precision@5": 1.0,
+        "mrr": 1.0,
+        "ndcg@5": 1.0,
         "relevant_chunk_ids": [
           "1653ba3b-736f-5c86-9efb-02aef5ac31b2"
-        ]
+        ],
+        "query_type": "exact_keyword",
+        "latency_ms": 0.3
       },
       "ragas_metrics": {},
       "generated_answer": null,
@@ -439,16 +634,16 @@
       "strategy": "bm25",
       "question": "When should GW_FAILOVER_SECONDARY be used?",
       "retrieval_metrics": {
-        "mrr": 1.0,
-        "ndcg@5": 1.0,
+        "precision@5": 0.2,
         "recall@5": 1.0,
         "hit_rate@5": 1.0,
-        "latency_ms": 0.16,
-        "query_type": "exact_keyword",
-        "precision@5": 0.2,
+        "mrr": 1.0,
+        "ndcg@5": 1.0,
         "relevant_chunk_ids": [
           "1653ba3b-736f-5c86-9efb-02aef5ac31b2"
-        ]
+        ],
+        "query_type": "exact_keyword",
+        "latency_ms": 0.23
       },
       "ragas_metrics": {},
       "generated_answer": null,
@@ -465,16 +660,16 @@
       "strategy": "bm25",
       "question": "What does idx_scan in pg_stat_user_indexes tell me?",
       "retrieval_metrics": {
-        "mrr": 1.0,
-        "ndcg@5": 1.0,
+        "precision@5": 0.2,
         "recall@5": 1.0,
         "hit_rate@5": 1.0,
-        "latency_ms": 0.21,
-        "query_type": "exact_keyword",
-        "precision@5": 0.2,
+        "mrr": 1.0,
+        "ndcg@5": 1.0,
         "relevant_chunk_ids": [
           "b741ef29-4a08-569c-a419-8e6ed4ceeeb8"
-        ]
+        ],
+        "query_type": "exact_keyword",
+        "latency_ms": 0.31
       },
       "ragas_metrics": {},
       "generated_answer": null,
@@ -491,17 +686,17 @@
       "strategy": "bm25",
       "question": "How can a cache keep answering users quickly while it fetches a newer copy of a page in the background?",
       "retrieval_metrics": {
-        "mrr": 1.0,
-        "ndcg@5": 1.0,
+        "precision@5": 0.4,
         "recall@5": 1.0,
         "hit_rate@5": 1.0,
-        "latency_ms": 0.22,
-        "query_type": "semantic",
-        "precision@5": 0.4,
+        "mrr": 1.0,
+        "ndcg@5": 1.0,
         "relevant_chunk_ids": [
           "10f1471d-5fea-55b8-af24-9fc5a5446730",
           "7a2859de-8ba3-5ba4-80da-d2b8bafe0d6e"
-        ]
+        ],
+        "query_type": "semantic",
+        "latency_ms": 0.26
       },
       "ragas_metrics": {},
       "generated_answer": null,
@@ -518,16 +713,16 @@
       "strategy": "bm25",
       "question": "Why might adding many indexes make my inserts slower?",
       "retrieval_metrics": {
-        "mrr": 0.5,
-        "ndcg@5": 0.6309297535714575,
+        "precision@5": 0.2,
         "recall@5": 1.0,
         "hit_rate@5": 1.0,
-        "latency_ms": 0.16,
-        "query_type": "semantic",
-        "precision@5": 0.2,
+        "mrr": 0.5,
+        "ndcg@5": 0.6309297535714575,
         "relevant_chunk_ids": [
           "b741ef29-4a08-569c-a419-8e6ed4ceeeb8"
-        ]
+        ],
+        "query_type": "semantic",
+        "latency_ms": 0.18
       },
       "ragas_metrics": {},
       "generated_answer": null,
@@ -544,16 +739,16 @@
       "strategy": "bm25",
       "question": "How can an algorithm allow short bursts of traffic but still enforce an average request rate?",
       "retrieval_metrics": {
-        "mrr": 1.0,
-        "ndcg@5": 1.0,
+        "precision@5": 0.2,
         "recall@5": 1.0,
         "hit_rate@5": 1.0,
-        "latency_ms": 0.27,
-        "query_type": "semantic",
-        "precision@5": 0.2,
+        "mrr": 1.0,
+        "ndcg@5": 1.0,
         "relevant_chunk_ids": [
           "7e596262-d51a-579e-89c4-767b661f6632"
-        ]
+        ],
+        "query_type": "semantic",
+        "latency_ms": 0.31
       },
       "ragas_metrics": {},
       "generated_answer": null,
@@ -570,17 +765,17 @@
       "strategy": "bm25",
       "question": "What is the difference between a liveness probe and a readiness probe?",
       "retrieval_metrics": {
-        "mrr": 1.0,
-        "ndcg@5": 1.0,
+        "precision@5": 0.4,
         "recall@5": 1.0,
         "hit_rate@5": 1.0,
-        "latency_ms": 0.54,
-        "query_type": "technical_terminology",
-        "precision@5": 0.4,
+        "mrr": 1.0,
+        "ndcg@5": 1.0,
         "relevant_chunk_ids": [
           "7200be43-3d77-5d90-bd39-52db1cce52a7",
           "d5b541b2-10fd-5290-950d-dedd6d33785b"
-        ]
+        ],
+        "query_type": "technical_terminology",
+        "latency_ms": 0.17
       },
       "ragas_metrics": {},
       "generated_answer": null,
@@ -597,16 +792,16 @@
       "strategy": "bm25",
       "question": "What does the no-cache directive actually do?",
       "retrieval_metrics": {
-        "mrr": 1.0,
-        "ndcg@5": 1.0,
+        "precision@5": 0.2,
         "recall@5": 1.0,
         "hit_rate@5": 1.0,
-        "latency_ms": 0.16,
-        "query_type": "technical_terminology",
-        "precision@5": 0.2,
+        "mrr": 1.0,
+        "ndcg@5": 1.0,
         "relevant_chunk_ids": [
           "0ab82844-2c84-50da-9e82-8ad788d32a64"
-        ]
+        ],
+        "query_type": "technical_terminology",
+        "latency_ms": 0.12
       },
       "ragas_metrics": {},
       "generated_answer": null,
@@ -623,16 +818,16 @@
       "strategy": "bm25",
       "question": "What is HNSW and which parameters tune it?",
       "retrieval_metrics": {
-        "mrr": 1.0,
-        "ndcg@5": 1.0,
+        "precision@5": 1.0,
         "recall@5": 1.0,
         "hit_rate@5": 1.0,
-        "latency_ms": 0.09,
-        "query_type": "technical_terminology",
-        "precision@5": 1.0,
+        "mrr": 1.0,
+        "ndcg@5": 1.0,
         "relevant_chunk_ids": [
           "bb9b2c24-f383-5042-988c-cadc01087787"
-        ]
+        ],
+        "query_type": "technical_terminology",
+        "latency_ms": 0.09
       },
       "ragas_metrics": {},
       "generated_answer": null,
@@ -645,17 +840,17 @@
       "strategy": "bm25",
       "question": "Which HTTP status code and header should an API use to tell clients to slow down, and how does that relate to caching headers like Retry-After or Cache-Control?",
       "retrieval_metrics": {
-        "mrr": 1.0,
-        "ndcg@5": 1.0,
+        "precision@5": 0.4,
         "recall@5": 1.0,
         "hit_rate@5": 1.0,
-        "latency_ms": 0.5,
-        "query_type": "multi_document",
-        "precision@5": 0.4,
+        "mrr": 1.0,
+        "ndcg@5": 1.0,
         "relevant_chunk_ids": [
           "0ab82844-2c84-50da-9e82-8ad788d32a64",
           "7e596262-d51a-579e-89c4-767b661f6632"
-        ]
+        ],
+        "query_type": "multi_document",
+        "latency_ms": 0.53
       },
       "ragas_metrics": {},
       "generated_answer": null,
@@ -672,18 +867,18 @@
       "strategy": "bm25",
       "question": "Why does keyword search complement dense embeddings for queries containing error codes such as LEDG-7700?",
       "retrieval_metrics": {
-        "mrr": 1.0,
-        "ndcg@5": 0.9060254355346823,
+        "precision@5": 0.6,
         "recall@5": 1.0,
         "hit_rate@5": 1.0,
-        "latency_ms": 0.33,
-        "query_type": "multi_document",
-        "precision@5": 0.6,
+        "mrr": 1.0,
+        "ndcg@5": 0.9060254355346823,
         "relevant_chunk_ids": [
           "1653ba3b-736f-5c86-9efb-02aef5ac31b2",
           "95a3ffa9-93f8-5041-9043-4ad2d5f9d288",
           "bb9b2c24-f383-5042-988c-cadc01087787"
-        ]
+        ],
+        "query_type": "multi_document",
+        "latency_ms": 0.32
       },
       "ragas_metrics": {},
       "generated_answer": null,
@@ -700,17 +895,17 @@
       "strategy": "bm25",
       "question": "List the SEV1 obligations: acknowledgement time, escalation time, status update cadence and status page deadline.",
       "retrieval_metrics": {
-        "mrr": 1.0,
-        "ndcg@5": 0.6131471927654584,
+        "precision@5": 0.2,
         "recall@5": 0.5,
         "hit_rate@5": 1.0,
-        "latency_ms": 0.37,
-        "query_type": "multi_chunk",
-        "precision@5": 0.2,
+        "mrr": 1.0,
+        "ndcg@5": 0.6131471927654584,
         "relevant_chunk_ids": [
           "1653ba3b-736f-5c86-9efb-02aef5ac31b2",
           "95a3ffa9-93f8-5041-9043-4ad2d5f9d288"
-        ]
+        ],
+        "query_type": "multi_chunk",
+        "latency_ms": 0.33
       },
       "ragas_metrics": {},
       "generated_answer": null,
@@ -727,16 +922,16 @@
       "strategy": "bm25",
       "question": "How do I diagnose a pod in CrashLoopBackOff, and what are its common causes?",
       "retrieval_metrics": {
-        "mrr": 1.0,
-        "ndcg@5": 1.0,
+        "precision@5": 0.2,
         "recall@5": 1.0,
         "hit_rate@5": 1.0,
-        "latency_ms": 0.14,
-        "query_type": "multi_chunk",
-        "precision@5": 0.2,
+        "mrr": 1.0,
+        "ndcg@5": 1.0,
         "relevant_chunk_ids": [
           "baab8a8d-3f88-5efd-ac33-af3fcce5663b"
-        ]
+        ],
+        "query_type": "multi_chunk",
+        "latency_ms": 0.16
       },
       "ragas_metrics": {},
       "generated_answer": null,
@@ -753,16 +948,16 @@
       "strategy": "bm25",
       "question": "How does Reciprocal Rank Fusion merge result lists and why does it not need score normalization?",
       "retrieval_metrics": {
-        "mrr": 1.0,
-        "ndcg@5": 1.0,
+        "precision@5": 1.0,
         "recall@5": 1.0,
         "hit_rate@5": 1.0,
-        "latency_ms": 0.17,
-        "query_type": "multi_chunk",
-        "precision@5": 1.0,
+        "mrr": 1.0,
+        "ndcg@5": 1.0,
         "relevant_chunk_ids": [
           "5f68fd4a-047a-5989-a197-2bf2363acfab"
-        ]
+        ],
+        "query_type": "multi_chunk",
+        "latency_ms": 0.18
       },
       "ragas_metrics": {},
       "generated_answer": null,
@@ -775,19 +970,19 @@
       "strategy": "bm25",
       "question": "What happens when the limit is exceeded?",
       "retrieval_metrics": {
-        "mrr": 1.0,
-        "ndcg@5": 0.8048099750039491,
+        "precision@5": 0.6,
         "recall@5": 0.75,
         "hit_rate@5": 1.0,
-        "latency_ms": 0.1,
-        "query_type": "ambiguous",
-        "precision@5": 0.6,
+        "mrr": 1.0,
+        "ndcg@5": 0.8048099750039491,
         "relevant_chunk_ids": [
           "7200be43-3d77-5d90-bd39-52db1cce52a7",
           "7e596262-d51a-579e-89c4-767b661f6632",
           "baab8a8d-3f88-5efd-ac33-af3fcce5663b",
           "d135e030-2580-577c-afcf-d3c3b5d70cf5"
-        ]
+        ],
+        "query_type": "ambiguous",
+        "latency_ms": 0.24
       },
       "ragas_metrics": {},
       "generated_answer": null,
@@ -804,18 +999,18 @@
       "strategy": "bm25",
       "question": "How do I make it faster?",
       "retrieval_metrics": {
-        "mrr": 0.0,
-        "ndcg@5": 0.0,
+        "precision@5": 0.0,
         "recall@5": 0.0,
         "hit_rate@5": 0.0,
-        "latency_ms": 0.07,
-        "query_type": "ambiguous",
-        "precision@5": 0.0,
+        "mrr": 0.0,
+        "ndcg@5": 0.0,
         "relevant_chunk_ids": [
           "4c195752-3af6-594c-8669-6934e18bec8c",
           "bb9b2c24-f383-5042-988c-cadc01087787",
           "f6c2e751-89af-531b-a058-2c45ddebaf4b"
-        ]
+        ],
+        "query_type": "ambiguous",
+        "latency_ms": 0.1
       },
       "ragas_metrics": {},
       "generated_answer": null,
@@ -829,14 +1024,14 @@
       "strategy": "bm25",
       "question": "What is the refund policy for international wire transfers?",
       "retrieval_metrics": {
-        "mrr": null,
-        "ndcg@5": null,
+        "precision@5": null,
         "recall@5": null,
         "hit_rate@5": null,
-        "latency_ms": 0.1,
+        "mrr": null,
+        "ndcg@5": null,
+        "relevant_chunk_ids": [],
         "query_type": "insufficient_evidence",
-        "precision@5": null,
-        "relevant_chunk_ids": []
+        "latency_ms": 0.19
       },
       "ragas_metrics": {},
       "generated_answer": null,
@@ -847,14 +1042,14 @@
       "strategy": "bm25",
       "question": "Which Kubernetes version introduced sidecar containers as a stable feature?",
       "retrieval_metrics": {
-        "mrr": null,
-        "ndcg@5": null,
+        "precision@5": null,
         "recall@5": null,
         "hit_rate@5": null,
-        "latency_ms": 0.13,
+        "mrr": null,
+        "ndcg@5": null,
+        "relevant_chunk_ids": [],
         "query_type": "insufficient_evidence",
-        "precision@5": null,
-        "relevant_chunk_ids": []
+        "latency_ms": 0.17
       },
       "ragas_metrics": {},
       "generated_answer": null,
@@ -870,17 +1065,17 @@
       "strategy": "hybrid",
       "question": "What exit code does a container have when it is OOMKilled?",
       "retrieval_metrics": {
-        "mrr": 1.0,
-        "ndcg@5": 1.0,
+        "precision@5": 0.4,
         "recall@5": 1.0,
         "hit_rate@5": 1.0,
-        "latency_ms": 5.36,
-        "query_type": "direct_factual",
-        "precision@5": 0.4,
+        "mrr": 1.0,
+        "ndcg@5": 1.0,
         "relevant_chunk_ids": [
           "baab8a8d-3f88-5efd-ac33-af3fcce5663b",
           "d5b541b2-10fd-5290-950d-dedd6d33785b"
-        ]
+        ],
+        "query_type": "direct_factual",
+        "latency_ms": 7.82
       },
       "ragas_metrics": {},
       "generated_answer": null,
@@ -897,16 +1092,16 @@
       "strategy": "hybrid",
       "question": "How long are idempotency keys stored by the payments platform?",
       "retrieval_metrics": {
-        "mrr": 0.5,
-        "ndcg@5": 0.6309297535714575,
+        "precision@5": 0.2,
         "recall@5": 1.0,
         "hit_rate@5": 1.0,
-        "latency_ms": 5.86,
-        "query_type": "direct_factual",
-        "precision@5": 0.2,
+        "mrr": 0.5,
+        "ndcg@5": 0.6309297535714575,
         "relevant_chunk_ids": [
           "95a3ffa9-93f8-5041-9043-4ad2d5f9d288"
-        ]
+        ],
+        "query_type": "direct_factual",
+        "latency_ms": 5.9
       },
       "ragas_metrics": {},
       "generated_answer": null,
@@ -923,16 +1118,16 @@
       "strategy": "hybrid",
       "question": "PAY-4012",
       "retrieval_metrics": {
-        "mrr": 1.0,
-        "ndcg@5": 1.0,
+        "precision@5": 0.2,
         "recall@5": 1.0,
         "hit_rate@5": 1.0,
-        "latency_ms": 6.21,
-        "query_type": "exact_keyword",
-        "precision@5": 0.2,
+        "mrr": 1.0,
+        "ndcg@5": 1.0,
         "relevant_chunk_ids": [
           "1653ba3b-736f-5c86-9efb-02aef5ac31b2"
-        ]
+        ],
+        "query_type": "exact_keyword",
+        "latency_ms": 3.92
       },
       "ragas_metrics": {},
       "generated_answer": null,
@@ -949,16 +1144,16 @@
       "strategy": "hybrid",
       "question": "When should GW_FAILOVER_SECONDARY be used?",
       "retrieval_metrics": {
-        "mrr": 1.0,
-        "ndcg@5": 1.0,
+        "precision@5": 0.2,
         "recall@5": 1.0,
         "hit_rate@5": 1.0,
-        "latency_ms": 4.15,
-        "query_type": "exact_keyword",
-        "precision@5": 0.2,
+        "mrr": 1.0,
+        "ndcg@5": 1.0,
         "relevant_chunk_ids": [
           "1653ba3b-736f-5c86-9efb-02aef5ac31b2"
-        ]
+        ],
+        "query_type": "exact_keyword",
+        "latency_ms": 4.96
       },
       "ragas_metrics": {},
       "generated_answer": null,
@@ -975,16 +1170,16 @@
       "strategy": "hybrid",
       "question": "What does idx_scan in pg_stat_user_indexes tell me?",
       "retrieval_metrics": {
-        "mrr": 1.0,
-        "ndcg@5": 1.0,
+        "precision@5": 0.2,
         "recall@5": 1.0,
         "hit_rate@5": 1.0,
-        "latency_ms": 4.96,
-        "query_type": "exact_keyword",
-        "precision@5": 0.2,
+        "mrr": 1.0,
+        "ndcg@5": 1.0,
         "relevant_chunk_ids": [
           "b741ef29-4a08-569c-a419-8e6ed4ceeeb8"
-        ]
+        ],
+        "query_type": "exact_keyword",
+        "latency_ms": 5.58
       },
       "ragas_metrics": {},
       "generated_answer": null,
@@ -1001,17 +1196,17 @@
       "strategy": "hybrid",
       "question": "How can a cache keep answering users quickly while it fetches a newer copy of a page in the background?",
       "retrieval_metrics": {
-        "mrr": 1.0,
-        "ndcg@5": 1.0,
+        "precision@5": 0.4,
         "recall@5": 1.0,
         "hit_rate@5": 1.0,
-        "latency_ms": 5.11,
-        "query_type": "semantic",
-        "precision@5": 0.4,
+        "mrr": 1.0,
+        "ndcg@5": 1.0,
         "relevant_chunk_ids": [
           "10f1471d-5fea-55b8-af24-9fc5a5446730",
           "7a2859de-8ba3-5ba4-80da-d2b8bafe0d6e"
-        ]
+        ],
+        "query_type": "semantic",
+        "latency_ms": 6.01
       },
       "ragas_metrics": {},
       "generated_answer": null,
@@ -1028,16 +1223,16 @@
       "strategy": "hybrid",
       "question": "Why might adding many indexes make my inserts slower?",
       "retrieval_metrics": {
-        "mrr": 1.0,
-        "ndcg@5": 1.0,
+        "precision@5": 0.2,
         "recall@5": 1.0,
         "hit_rate@5": 1.0,
-        "latency_ms": 3.71,
-        "query_type": "semantic",
-        "precision@5": 0.2,
+        "mrr": 1.0,
+        "ndcg@5": 1.0,
         "relevant_chunk_ids": [
           "b741ef29-4a08-569c-a419-8e6ed4ceeeb8"
-        ]
+        ],
+        "query_type": "semantic",
+        "latency_ms": 4.91
       },
       "ragas_metrics": {},
       "generated_answer": null,
@@ -1054,16 +1249,16 @@
       "strategy": "hybrid",
       "question": "How can an algorithm allow short bursts of traffic but still enforce an average request rate?",
       "retrieval_metrics": {
-        "mrr": 0.5,
-        "ndcg@5": 0.6309297535714575,
+        "precision@5": 0.2,
         "recall@5": 1.0,
         "hit_rate@5": 1.0,
-        "latency_ms": 4.6,
-        "query_type": "semantic",
-        "precision@5": 0.2,
+        "mrr": 0.5,
+        "ndcg@5": 0.6309297535714575,
         "relevant_chunk_ids": [
           "7e596262-d51a-579e-89c4-767b661f6632"
-        ]
+        ],
+        "query_type": "semantic",
+        "latency_ms": 5.53
       },
       "ragas_metrics": {},
       "generated_answer": null,
@@ -1080,17 +1275,17 @@
       "strategy": "hybrid",
       "question": "What is the difference between a liveness probe and a readiness probe?",
       "retrieval_metrics": {
-        "mrr": 1.0,
-        "ndcg@5": 1.0,
+        "precision@5": 0.4,
         "recall@5": 1.0,
         "hit_rate@5": 1.0,
-        "latency_ms": 4.26,
-        "query_type": "technical_terminology",
-        "precision@5": 0.4,
+        "mrr": 1.0,
+        "ndcg@5": 1.0,
         "relevant_chunk_ids": [
           "7200be43-3d77-5d90-bd39-52db1cce52a7",
           "d5b541b2-10fd-5290-950d-dedd6d33785b"
-        ]
+        ],
+        "query_type": "technical_terminology",
+        "latency_ms": 5.02
       },
       "ragas_metrics": {},
       "generated_answer": null,
@@ -1107,16 +1302,16 @@
       "strategy": "hybrid",
       "question": "What does the no-cache directive actually do?",
       "retrieval_metrics": {
-        "mrr": 1.0,
-        "ndcg@5": 1.0,
+        "precision@5": 0.2,
         "recall@5": 1.0,
         "hit_rate@5": 1.0,
-        "latency_ms": 3.6,
-        "query_type": "technical_terminology",
-        "precision@5": 0.2,
+        "mrr": 1.0,
+        "ndcg@5": 1.0,
         "relevant_chunk_ids": [
           "0ab82844-2c84-50da-9e82-8ad788d32a64"
-        ]
+        ],
+        "query_type": "technical_terminology",
+        "latency_ms": 4.35
       },
       "ragas_metrics": {},
       "generated_answer": null,
@@ -1133,16 +1328,16 @@
       "strategy": "hybrid",
       "question": "What is HNSW and which parameters tune it?",
       "retrieval_metrics": {
-        "mrr": 1.0,
-        "ndcg@5": 1.0,
+        "precision@5": 0.2,
         "recall@5": 1.0,
         "hit_rate@5": 1.0,
-        "latency_ms": 3.8,
-        "query_type": "technical_terminology",
-        "precision@5": 0.2,
+        "mrr": 1.0,
+        "ndcg@5": 1.0,
         "relevant_chunk_ids": [
           "bb9b2c24-f383-5042-988c-cadc01087787"
-        ]
+        ],
+        "query_type": "technical_terminology",
+        "latency_ms": 4.41
       },
       "ragas_metrics": {},
       "generated_answer": null,
@@ -1159,17 +1354,17 @@
       "strategy": "hybrid",
       "question": "Which HTTP status code and header should an API use to tell clients to slow down, and how does that relate to caching headers like Retry-After or Cache-Control?",
       "retrieval_metrics": {
-        "mrr": 1.0,
-        "ndcg@5": 1.0,
+        "precision@5": 0.4,
         "recall@5": 1.0,
         "hit_rate@5": 1.0,
-        "latency_ms": 7.74,
-        "query_type": "multi_document",
-        "precision@5": 0.4,
+        "mrr": 1.0,
+        "ndcg@5": 1.0,
         "relevant_chunk_ids": [
           "0ab82844-2c84-50da-9e82-8ad788d32a64",
           "7e596262-d51a-579e-89c4-767b661f6632"
-        ]
+        ],
+        "query_type": "multi_document",
+        "latency_ms": 8.97
       },
       "ragas_metrics": {},
       "generated_answer": null,
@@ -1186,18 +1381,18 @@
       "strategy": "hybrid",
       "question": "Why does keyword search complement dense embeddings for queries containing error codes such as LEDG-7700?",
       "retrieval_metrics": {
-        "mrr": 1.0,
-        "ndcg@5": 0.6713860725233041,
+        "precision@5": 0.4,
         "recall@5": 0.6666666666666666,
         "hit_rate@5": 1.0,
-        "latency_ms": 6.17,
-        "query_type": "multi_document",
-        "precision@5": 0.4,
+        "mrr": 1.0,
+        "ndcg@5": 0.6713860725233041,
         "relevant_chunk_ids": [
           "1653ba3b-736f-5c86-9efb-02aef5ac31b2",
           "95a3ffa9-93f8-5041-9043-4ad2d5f9d288",
           "bb9b2c24-f383-5042-988c-cadc01087787"
-        ]
+        ],
+        "query_type": "multi_document",
+        "latency_ms": 6.76
       },
       "ragas_metrics": {},
       "generated_answer": null,
@@ -1214,17 +1409,17 @@
       "strategy": "hybrid",
       "question": "List the SEV1 obligations: acknowledgement time, escalation time, status update cadence and status page deadline.",
       "retrieval_metrics": {
-        "mrr": 1.0,
-        "ndcg@5": 1.0,
+        "precision@5": 0.4,
         "recall@5": 1.0,
         "hit_rate@5": 1.0,
-        "latency_ms": 5.63,
-        "query_type": "multi_chunk",
-        "precision@5": 0.4,
+        "mrr": 1.0,
+        "ndcg@5": 1.0,
         "relevant_chunk_ids": [
           "1653ba3b-736f-5c86-9efb-02aef5ac31b2",
           "95a3ffa9-93f8-5041-9043-4ad2d5f9d288"
-        ]
+        ],
+        "query_type": "multi_chunk",
+        "latency_ms": 6.49
       },
       "ragas_metrics": {},
       "generated_answer": null,
@@ -1241,16 +1436,16 @@
       "strategy": "hybrid",
       "question": "How do I diagnose a pod in CrashLoopBackOff, and what are its common causes?",
       "retrieval_metrics": {
-        "mrr": 1.0,
-        "ndcg@5": 1.0,
+        "precision@5": 0.2,
         "recall@5": 1.0,
         "hit_rate@5": 1.0,
-        "latency_ms": 5.0,
-        "query_type": "multi_chunk",
-        "precision@5": 0.2,
+        "mrr": 1.0,
+        "ndcg@5": 1.0,
         "relevant_chunk_ids": [
           "baab8a8d-3f88-5efd-ac33-af3fcce5663b"
-        ]
+        ],
+        "query_type": "multi_chunk",
+        "latency_ms": 5.78
       },
       "ragas_metrics": {},
       "generated_answer": null,
@@ -1267,16 +1462,16 @@
       "strategy": "hybrid",
       "question": "How does Reciprocal Rank Fusion merge result lists and why does it not need score normalization?",
       "retrieval_metrics": {
-        "mrr": 1.0,
-        "ndcg@5": 1.0,
+        "precision@5": 0.2,
         "recall@5": 1.0,
         "hit_rate@5": 1.0,
-        "latency_ms": 4.69,
-        "query_type": "multi_chunk",
-        "precision@5": 0.2,
+        "mrr": 1.0,
+        "ndcg@5": 1.0,
         "relevant_chunk_ids": [
           "5f68fd4a-047a-5989-a197-2bf2363acfab"
-        ]
+        ],
+        "query_type": "multi_chunk",
+        "latency_ms": 4.68
       },
       "ragas_metrics": {},
       "generated_answer": null,
@@ -1293,19 +1488,19 @@
       "strategy": "hybrid",
       "question": "What happens when the limit is exceeded?",
       "retrieval_metrics": {
-        "mrr": 1.0,
-        "ndcg@5": 0.787702056960637,
+        "precision@5": 0.6,
         "recall@5": 0.75,
         "hit_rate@5": 1.0,
-        "latency_ms": 3.47,
-        "query_type": "ambiguous",
-        "precision@5": 0.6,
+        "mrr": 1.0,
+        "ndcg@5": 0.787702056960637,
         "relevant_chunk_ids": [
           "7200be43-3d77-5d90-bd39-52db1cce52a7",
           "7e596262-d51a-579e-89c4-767b661f6632",
           "baab8a8d-3f88-5efd-ac33-af3fcce5663b",
           "d135e030-2580-577c-afcf-d3c3b5d70cf5"
-        ]
+        ],
+        "query_type": "ambiguous",
+        "latency_ms": 4.29
       },
       "ragas_metrics": {},
       "generated_answer": null,
@@ -1322,18 +1517,18 @@
       "strategy": "hybrid",
       "question": "How do I make it faster?",
       "retrieval_metrics": {
-        "mrr": 0.3333333333333333,
-        "ndcg@5": 0.41618115554873086,
+        "precision@5": 0.4,
         "recall@5": 0.6666666666666666,
         "hit_rate@5": 1.0,
-        "latency_ms": 3.93,
-        "query_type": "ambiguous",
-        "precision@5": 0.4,
+        "mrr": 0.3333333333333333,
+        "ndcg@5": 0.41618115554873086,
         "relevant_chunk_ids": [
           "4c195752-3af6-594c-8669-6934e18bec8c",
           "bb9b2c24-f383-5042-988c-cadc01087787",
           "f6c2e751-89af-531b-a058-2c45ddebaf4b"
-        ]
+        ],
+        "query_type": "ambiguous",
+        "latency_ms": 4.33
       },
       "ragas_metrics": {},
       "generated_answer": null,
@@ -1350,14 +1545,14 @@
       "strategy": "hybrid",
       "question": "What is the refund policy for international wire transfers?",
       "retrieval_metrics": {
-        "mrr": null,
-        "ndcg@5": null,
+        "precision@5": null,
         "recall@5": null,
         "hit_rate@5": null,
-        "latency_ms": 4.87,
+        "mrr": null,
+        "ndcg@5": null,
+        "relevant_chunk_ids": [],
         "query_type": "insufficient_evidence",
-        "precision@5": null,
-        "relevant_chunk_ids": []
+        "latency_ms": 4.89
       },
       "ragas_metrics": {},
       "generated_answer": null,
@@ -1374,14 +1569,14 @@
       "strategy": "hybrid",
       "question": "Which Kubernetes version introduced sidecar containers as a stable feature?",
       "retrieval_metrics": {
-        "mrr": null,
-        "ndcg@5": null,
+        "precision@5": null,
         "recall@5": null,
         "hit_rate@5": null,
-        "latency_ms": 4.56,
+        "mrr": null,
+        "ndcg@5": null,
+        "relevant_chunk_ids": [],
         "query_type": "insufficient_evidence",
-        "precision@5": null,
-        "relevant_chunk_ids": []
+        "latency_ms": 4.91
       },
       "ragas_metrics": {},
       "generated_answer": null,
@@ -1398,24 +1593,24 @@
       "strategy": "hybrid_rerank",
       "question": "What exit code does a container have when it is OOMKilled?",
       "retrieval_metrics": {
-        "mrr": 1.0,
-        "ndcg@5": 1.0,
+        "precision@5": 0.4,
         "recall@5": 1.0,
         "hit_rate@5": 1.0,
-        "latency_ms": 872.66,
-        "query_type": "direct_factual",
-        "precision@5": 0.4,
+        "mrr": 1.0,
+        "ndcg@5": 1.0,
         "relevant_chunk_ids": [
           "baab8a8d-3f88-5efd-ac33-af3fcce5663b",
           "d5b541b2-10fd-5290-950d-dedd6d33785b"
-        ]
+        ],
+        "query_type": "direct_factual",
+        "latency_ms": 628.76
       },
       "ragas_metrics": {
-        "attempts": 1,
         "answer_status": "verified",
-        "generation_mode": "extractive"
+        "generation_mode": "extractive",
+        "attempts": 1
       },
-      "generated_answer": "To diagnose it, run `kubectl logs <pod> --previous` to read the output of the container instance that crashed, and `kubectl describe pod <pod>` to see the last state, exit code and recent events. The container exits with exit code 137, which is 128 plus signal 9 (SIGKILL). [1]\n\nThe container exits with exit code 137, which is 128 plus signal 9 (SIGKILL). Exit code 143 is 128 plus signal 15 (SIGTERM) and usually indicates a graceful shutdown requested by Kubernetes, for example during a rolling update. [2]\n\nRequests are what the scheduler reserves for a container; limits are the maximum it may use. [3]",
+      "generated_answer": "To diagnose it, run `kubectl logs <pod> --previous` to read the output of the container instance that crashed, and `kubectl describe pod <pod>` to see the last state, exit code and recent events. When a container exceeds its memory limit, the Linux kernel out-of-memory killer terminates it and Kubernetes reports the reason `OOMKilled`. The container exits with exit code 137, which is 128 plus signal 9 (SIGKILL). [1]\n\nThe container exits with exit code 137, which is 128 plus signal 9 (SIGKILL). Exit code 143 is 128 plus signal 15 (SIGTERM) and usually indicates a graceful shutdown requested by Kubernetes, for example during a rolling update. [2]",
       "retrieved_chunk_ids": [
         "baab8a8d-3f88-5efd-ac33-af3fcce5663b",
         "d5b541b2-10fd-5290-950d-dedd6d33785b",
@@ -1429,23 +1624,23 @@
       "strategy": "hybrid_rerank",
       "question": "How long are idempotency keys stored by the payments platform?",
       "retrieval_metrics": {
-        "mrr": 1.0,
-        "ndcg@5": 1.0,
+        "precision@5": 0.2,
         "recall@5": 1.0,
         "hit_rate@5": 1.0,
-        "latency_ms": 589.83,
-        "query_type": "direct_factual",
-        "precision@5": 0.2,
+        "mrr": 1.0,
+        "ndcg@5": 1.0,
         "relevant_chunk_ids": [
           "95a3ffa9-93f8-5041-9043-4ad2d5f9d288"
-        ]
+        ],
+        "query_type": "direct_factual",
+        "latency_ms": 600.08
       },
       "ragas_metrics": {
-        "attempts": 1,
         "answer_status": "verified",
-        "generation_mode": "extractive"
+        "generation_mode": "extractive",
+        "attempts": 1
       },
-      "generated_answer": "Idempotency Every payment creation request must carry an Idempotency-Key header. The platform stores idempotency keys for 24 hours. [1]\n\nLEDGERLY PAYMENTS PLATFORM - INCIDENT RESPONSE RUNBOOK (fictional sample document) Section 1. Severity levels SEV1 means customer payments are failing or funds may be misrouted for more than 5 percent of transactions. [2]\n\n`Vary: Accept-Encoding` ensures that gzip and brotli variants are stored separately. [3]",
+      "generated_answer": "The platform stores idempotency keys for 24 hours. [1]",
       "retrieved_chunk_ids": [
         "95a3ffa9-93f8-5041-9043-4ad2d5f9d288",
         "1653ba3b-736f-5c86-9efb-02aef5ac31b2",
@@ -1459,23 +1654,23 @@
       "strategy": "hybrid_rerank",
       "question": "PAY-4012",
       "retrieval_metrics": {
-        "mrr": 1.0,
-        "ndcg@5": 1.0,
+        "precision@5": 0.2,
         "recall@5": 1.0,
         "hit_rate@5": 1.0,
-        "latency_ms": 407.99,
-        "query_type": "exact_keyword",
-        "precision@5": 0.2,
+        "mrr": 1.0,
+        "ndcg@5": 1.0,
         "relevant_chunk_ids": [
           "1653ba3b-736f-5c86-9efb-02aef5ac31b2"
-        ]
+        ],
+        "query_type": "exact_keyword",
+        "latency_ms": 435.59
       },
       "ragas_metrics": {
-        "attempts": 1,
         "answer_status": "verified",
-        "generation_mode": "extractive"
+        "generation_mode": "extractive",
+        "attempts": 1
       },
-      "generated_answer": "Error code reference Error PAY-4012 indicates that the card issuer declined the authorization because of a currency mismatch between the merchant account and the card. [1]",
+      "generated_answer": "Error PAY-4012 indicates that the card issuer declined the authorization because of a currency mismatch between the merchant account and the card. [1]",
       "retrieved_chunk_ids": [
         "1653ba3b-736f-5c86-9efb-02aef5ac31b2",
         "95a3ffa9-93f8-5041-9043-4ad2d5f9d288",
@@ -1489,21 +1684,21 @@
       "strategy": "hybrid_rerank",
       "question": "When should GW_FAILOVER_SECONDARY be used?",
       "retrieval_metrics": {
-        "mrr": 1.0,
-        "ndcg@5": 1.0,
+        "precision@5": 0.2,
         "recall@5": 1.0,
         "hit_rate@5": 1.0,
-        "latency_ms": 686.19,
-        "query_type": "exact_keyword",
-        "precision@5": 0.2,
+        "mrr": 1.0,
+        "ndcg@5": 1.0,
         "relevant_chunk_ids": [
           "1653ba3b-736f-5c86-9efb-02aef5ac31b2"
-        ]
+        ],
+        "query_type": "exact_keyword",
+        "latency_ms": 678.09
       },
       "ragas_metrics": {
-        "attempts": 1,
         "answer_status": "verified",
-        "generation_mode": "extractive"
+        "generation_mode": "extractive",
+        "attempts": 1
       },
       "generated_answer": "If PAY-5031 exceeds 2 percent of authorizations over ten minutes, declare a SEV2 and switch traffic to the secondary acquirer using the gateway failover flag GW_FAILOVER_SECONDARY. [1]",
       "retrieved_chunk_ids": [
@@ -1519,21 +1714,21 @@
       "strategy": "hybrid_rerank",
       "question": "What does idx_scan in pg_stat_user_indexes tell me?",
       "retrieval_metrics": {
-        "mrr": 1.0,
-        "ndcg@5": 1.0,
+        "precision@5": 0.2,
         "recall@5": 1.0,
         "hit_rate@5": 1.0,
-        "latency_ms": 614.15,
-        "query_type": "exact_keyword",
-        "precision@5": 0.2,
+        "mrr": 1.0,
+        "ndcg@5": 1.0,
         "relevant_chunk_ids": [
           "b741ef29-4a08-569c-a419-8e6ed4ceeeb8"
-        ]
+        ],
+        "query_type": "exact_keyword",
+        "latency_ms": 646.44
       },
       "ragas_metrics": {
-        "attempts": 1,
         "answer_status": "verified",
-        "generation_mode": "extractive"
+        "generation_mode": "extractive",
+        "attempts": 1
       },
       "generated_answer": "Unused indexes should be dropped; PostgreSQL exposes index usage counts in the `pg_stat_user_indexes` view, where an `idx_scan` value of zero over a long period indicates an index that is never read. [1]",
       "retrieved_chunk_ids": [
@@ -1549,24 +1744,24 @@
       "strategy": "hybrid_rerank",
       "question": "How can a cache keep answering users quickly while it fetches a newer copy of a page in the background?",
       "retrieval_metrics": {
-        "mrr": 1.0,
-        "ndcg@5": 1.0,
+        "precision@5": 0.4,
         "recall@5": 1.0,
         "hit_rate@5": 1.0,
-        "latency_ms": 745.05,
-        "query_type": "semantic",
-        "precision@5": 0.4,
+        "mrr": 1.0,
+        "ndcg@5": 1.0,
         "relevant_chunk_ids": [
           "10f1471d-5fea-55b8-af24-9fc5a5446730",
           "7a2859de-8ba3-5ba4-80da-d2b8bafe0d6e"
-        ]
+        ],
+        "query_type": "semantic",
+        "latency_ms": 709.71
       },
       "ragas_metrics": {
-        "attempts": 1,
         "answer_status": "verified",
-        "generation_mode": "extractive"
+        "generation_mode": "extractive",
+        "attempts": 1
       },
-      "generated_answer": "For example, `Cache-Control: max-age=60, stale-while-revalidate=300` serves fresh content for 60 seconds, then for the next 300 seconds serves stale content instantly while fetching an update. The `Vary` response header adds request headers to the cache key. [1]\n\nThe `private` directive allows only the end user's browser to cache the response, not shared caches. [2]\n\nThe `immutable` directive tells browsers not to revalidate the asset even when the user reloads the page. Purging by surrogate key, also called cache tags, lets an application invalidate every page that depends on a product record with a single request, rather than enumerating URLs. [3]",
+      "generated_answer": "The `stale-while-revalidate` directive allows a cache to serve a stale response immediately while it revalidates in the background. [1]\n\nThe `private` directive allows only the end user's browser to cache the response, not shared caches. The `stale-while-revalidate` directive allows a cache to serve a stale response immediately while it revalidates in the background. [2]\n\nThe `immutable` directive tells browsers not to revalidate the asset even when the user reloads the page. Purging by surrogate key, also called cache tags, lets an application invalidate every page that depends on a product record with a single request, rather than enumerating URLs. [3]",
       "retrieved_chunk_ids": [
         "10f1471d-5fea-55b8-af24-9fc5a5446730",
         "7a2859de-8ba3-5ba4-80da-d2b8bafe0d6e",
@@ -1580,23 +1775,23 @@
       "strategy": "hybrid_rerank",
       "question": "Why might adding many indexes make my inserts slower?",
       "retrieval_metrics": {
-        "mrr": 1.0,
-        "ndcg@5": 1.0,
+        "precision@5": 0.2,
         "recall@5": 1.0,
         "hit_rate@5": 1.0,
-        "latency_ms": 540.71,
-        "query_type": "semantic",
-        "precision@5": 0.2,
+        "mrr": 1.0,
+        "ndcg@5": 1.0,
         "relevant_chunk_ids": [
           "b741ef29-4a08-569c-a419-8e6ed4ceeeb8"
-        ]
+        ],
+        "query_type": "semantic",
+        "latency_ms": 506.17
       },
       "ragas_metrics": {
-        "attempts": 1,
         "answer_status": "verified",
-        "generation_mode": "extractive"
+        "generation_mode": "extractive",
+        "attempts": 1
       },
-      "generated_answer": "In PostgreSQL the `INCLUDE` clause adds non-key payload columns to an index to make it covering. Every index introduces storage overhead and increases the cost of write operations, because each `INSERT`, `UPDATE` and `DELETE` must also modify every affected index. [1]\n\nA plan node labelled `Seq Scan` on a large table, combined with a selective `WHERE` clause, usually signals a missing index. For a boolean column where half of the rows are true, the optimizer will usually prefer a sequential scan, because reading half of the table through random index lookups is slower than reading it sequentially. [2]\n\nWithout an index, a query that filters on a column must perform a sequential scan, reading every row and testing the predicate. On a table with fifty million rows, a sequential scan can take seconds, while an index lookup typically touches only a handful of pages. [3]",
+      "generated_answer": "Every index introduces storage overhead and increases the cost of write operations, because each `INSERT`, `UPDATE` and `DELETE` must also modify every affected index. [1]\n\nFor a boolean column where half of the rows are true, the optimizer will usually prefer a sequential scan, because reading half of the table through random index lookups is slower than reading it sequentially. [2]",
       "retrieved_chunk_ids": [
         "b741ef29-4a08-569c-a419-8e6ed4ceeeb8",
         "32040883-7109-594b-bcbb-cb5e3f6471cd",
@@ -1610,23 +1805,23 @@
       "strategy": "hybrid_rerank",
       "question": "How can an algorithm allow short bursts of traffic but still enforce an average request rate?",
       "retrieval_metrics": {
-        "mrr": 1.0,
-        "ndcg@5": 1.0,
+        "precision@5": 0.2,
         "recall@5": 1.0,
         "hit_rate@5": 1.0,
-        "latency_ms": 706.98,
-        "query_type": "semantic",
-        "precision@5": 0.2,
+        "mrr": 1.0,
+        "ndcg@5": 1.0,
         "relevant_chunk_ids": [
           "7e596262-d51a-579e-89c4-767b661f6632"
-        ]
+        ],
+        "query_type": "semantic",
+        "latency_ms": 563.61
       },
       "ragas_metrics": {
-        "attempts": 1,
         "answer_status": "verified",
-        "generation_mode": "extractive"
+        "generation_mode": "extractive",
+        "attempts": 1
       },
-      "generated_answer": "Because the bucket can fill up to its capacity, the token bucket allows short bursts while enforcing a long-term average rate. The leaky bucket algorithm, by contrast, processes requests at a constant outflow rate and smooths bursts into a steady stream, queueing or dropping excess requests. [1]\n\nA limiter decides, for each incoming request, whether the caller still has budget in the current period. It is simple and memory efficient, but it allows bursts at window boundaries: a client can send its full quota at the end of one window and again at the start of the next, briefly doubling the intended rate. [2]\n\nA common implementation uses an atomic Lua script that reads the bucket state, refills tokens based on elapsed time, decrements and writes back in a single round trip, avoiding race conditions between concurrent requests. [3]",
+      "generated_answer": "Because the bucket can fill up to its capacity, the token bucket allows short bursts while enforcing a long-term average rate. The leaky bucket algorithm, by contrast, processes requests at a constant outflow rate and smooths bursts into a steady stream, queueing or dropping excess requests. [1]",
       "retrieved_chunk_ids": [
         "7e596262-d51a-579e-89c4-767b661f6632",
         "71c0917e-d1a1-5bdf-aa8c-c41bd3858252",
@@ -1640,22 +1835,22 @@
       "strategy": "hybrid_rerank",
       "question": "What is the difference between a liveness probe and a readiness probe?",
       "retrieval_metrics": {
-        "mrr": 1.0,
-        "ndcg@5": 1.0,
+        "precision@5": 0.4,
         "recall@5": 1.0,
         "hit_rate@5": 1.0,
-        "latency_ms": 849.78,
-        "query_type": "technical_terminology",
-        "precision@5": 0.4,
+        "mrr": 1.0,
+        "ndcg@5": 1.0,
         "relevant_chunk_ids": [
           "7200be43-3d77-5d90-bd39-52db1cce52a7",
           "d5b541b2-10fd-5290-950d-dedd6d33785b"
-        ]
+        ],
+        "query_type": "technical_terminology",
+        "latency_ms": 646.4
       },
       "ragas_metrics": {
-        "attempts": 1,
         "answer_status": "verified",
-        "generation_mode": "extractive"
+        "generation_mode": "extractive",
+        "attempts": 1
       },
       "generated_answer": "A readiness probe decides whether a pod should receive traffic; a failing readiness probe removes the pod from Service endpoints without restarting it. A startup probe protects slow-starting applications: liveness and readiness checks are disabled until the startup probe succeeds. [1]\n\nA liveness probe decides whether a container should be restarted; if it fails `failureThreshold` times in a row, the kubelet kills the container. A readiness probe decides whether a pod should receive traffic; a failing readiness probe removes the pod from Service endpoints without restarting it. [2]\n\nCommon causes include a missing environment variable or config file, a failing database connection at startup, an incorrect container command, and a liveness probe that kills a slow-starting application. [3]",
       "retrieved_chunk_ids": [
@@ -1671,23 +1866,23 @@
       "strategy": "hybrid_rerank",
       "question": "What does the no-cache directive actually do?",
       "retrieval_metrics": {
-        "mrr": 1.0,
-        "ndcg@5": 1.0,
+        "precision@5": 0.2,
         "recall@5": 1.0,
         "hit_rate@5": 1.0,
-        "latency_ms": 512.31,
-        "query_type": "technical_terminology",
-        "precision@5": 0.2,
+        "mrr": 1.0,
+        "ndcg@5": 1.0,
         "relevant_chunk_ids": [
           "0ab82844-2c84-50da-9e82-8ad788d32a64"
-        ]
+        ],
+        "query_type": "technical_terminology",
+        "latency_ms": 404.92
       },
       "ragas_metrics": {
-        "attempts": 1,
         "answer_status": "verified",
-        "generation_mode": "extractive"
+        "generation_mode": "extractive",
+        "attempts": 1
       },
-      "generated_answer": "The `max-age` directive specifies, in seconds, how long a response is considered fresh. The `no-cache` directive is frequently misunderstood: it does not prevent storage, it requires the cache to revalidate the response with the origin before every reuse. [1]\n\nThe `private` directive allows only the end user's browser to cache the response, not shared caches. [2]\n\nThe `stale-if-error` directive allows serving stale content when the origin returns a 5xx error, which improves resilience during outages. [3]",
+      "generated_answer": "The `no-cache` directive is frequently misunderstood: it does not prevent storage, it requires the cache to revalidate the response with the origin before every reuse. [1]",
       "retrieved_chunk_ids": [
         "0ab82844-2c84-50da-9e82-8ad788d32a64",
         "7a2859de-8ba3-5ba4-80da-d2b8bafe0d6e",
@@ -1701,21 +1896,21 @@
       "strategy": "hybrid_rerank",
       "question": "What is HNSW and which parameters tune it?",
       "retrieval_metrics": {
-        "mrr": 1.0,
-        "ndcg@5": 1.0,
+        "precision@5": 0.2,
         "recall@5": 1.0,
         "hit_rate@5": 1.0,
-        "latency_ms": 481.66,
-        "query_type": "technical_terminology",
-        "precision@5": 0.2,
+        "mrr": 1.0,
+        "ndcg@5": 1.0,
         "relevant_chunk_ids": [
           "bb9b2c24-f383-5042-988c-cadc01087787"
-        ]
+        ],
+        "query_type": "technical_terminology",
+        "latency_ms": 379.09
       },
       "ragas_metrics": {
-        "attempts": 1,
         "answer_status": "verified",
-        "generation_mode": "extractive"
+        "generation_mode": "extractive",
+        "attempts": 1
       },
       "generated_answer": "HNSW, short for Hierarchical Navigable Small World, builds a multi-layer proximity graph in which upper layers contain few nodes with long-range links and lower layers contain all nodes with short-range links. The parameter `m` controls how many links each node keeps, and `ef_search` controls how many candidates are explored at query time; larger values improve recall at the cost of latency. [1]",
       "retrieved_chunk_ids": [
@@ -1731,24 +1926,24 @@
       "strategy": "hybrid_rerank",
       "question": "Which HTTP status code and header should an API use to tell clients to slow down, and how does that relate to caching headers like Retry-After or Cache-Control?",
       "retrieval_metrics": {
-        "mrr": 1.0,
-        "ndcg@5": 1.0,
+        "precision@5": 0.4,
         "recall@5": 1.0,
         "hit_rate@5": 1.0,
-        "latency_ms": 723.98,
-        "query_type": "multi_document",
-        "precision@5": 0.4,
+        "mrr": 1.0,
+        "ndcg@5": 1.0,
         "relevant_chunk_ids": [
           "0ab82844-2c84-50da-9e82-8ad788d32a64",
           "7e596262-d51a-579e-89c4-767b661f6632"
-        ]
+        ],
+        "query_type": "multi_document",
+        "latency_ms": 615.09
       },
       "ragas_metrics": {
-        "attempts": 1,
         "answer_status": "verified",
-        "generation_mode": "extractive"
+        "generation_mode": "extractive",
+        "attempts": 1
       },
-      "generated_answer": "The response should include a `Retry-After` header indicating how many seconds the client must wait before retrying. Many APIs also expose `X-RateLimit-Limit`, `X-RateLimit-Remaining` and `X-RateLimit-Reset` headers so that well-behaved clients can pace themselves before hitting the limit. [1]\n\nThe `Cache-Control` response header is the primary mechanism for controlling caching behaviour. For example, `Cache-Control: max-age=3600` allows a cache to reuse the response for one hour without revalidation. [2]\n\nThe `private` directive allows only the end user's browser to cache the response, not shared caches. On revalidation the client sends the stored value in an `If-None-Match` request header. [3]",
+      "generated_answer": "When a client exceeds its limit, the API should respond with HTTP status `429 Too Many Requests`. The response should include a `Retry-After` header indicating how many seconds the client must wait before retrying. [1]\n\nThe `Cache-Control` response header is the primary mechanism for controlling caching behaviour. [2]",
       "retrieved_chunk_ids": [
         "7e596262-d51a-579e-89c4-767b661f6632",
         "0ab82844-2c84-50da-9e82-8ad788d32a64",
@@ -1762,25 +1957,25 @@
       "strategy": "hybrid_rerank",
       "question": "Why does keyword search complement dense embeddings for queries containing error codes such as LEDG-7700?",
       "retrieval_metrics": {
-        "mrr": 0.5,
-        "ndcg@5": 0.49818925746641285,
+        "precision@5": 0.4,
         "recall@5": 0.6666666666666666,
         "hit_rate@5": 1.0,
-        "latency_ms": 690.59,
-        "query_type": "multi_document",
-        "precision@5": 0.4,
+        "mrr": 0.5,
+        "ndcg@5": 0.49818925746641285,
         "relevant_chunk_ids": [
           "1653ba3b-736f-5c86-9efb-02aef5ac31b2",
           "95a3ffa9-93f8-5041-9043-4ad2d5f9d288",
           "bb9b2c24-f383-5042-988c-cadc01087787"
-        ]
+        ],
+        "query_type": "multi_document",
+        "latency_ms": 650.31
       },
       "ragas_metrics": {
-        "attempts": 1,
         "answer_status": "verified",
-        "generation_mode": "extractive"
+        "generation_mode": "extractive",
+        "attempts": 1
       },
-      "generated_answer": "The model all-MiniLM-L6-v2 produces 384-dimensional sentence embeddings and is popular because it is small and fast on CPUs. Embeddings capture paraphrases and synonyms: a query about \"lowering memory usage\" can match a passage that discusses \"reducing RAM consumption\" even though the two share no keywords. [1]\n\nError LEDG-7700 indicates a double-entry imbalance detected by the nightly ledger reconciliation job. LEDG-7700 is always a SEV1 because it may indicate misrouted funds. [2]\n\nLexical retrieval with BM25 excels at exactly these queries, because it scores documents by matching terms weighted by inverse document frequency, so a rare token like an error code receives a very high weight. [3]",
+      "generated_answer": "An embedding model maps text to a dense vector of a few hundred to a few thousand dimensions, such that texts with similar meaning are mapped to nearby vectors. Embeddings capture paraphrases and synonyms: a query about \"lowering memory usage\" can match a passage that discusses \"reducing RAM consumption\" even though the two share no keywords. [1]\n\nLexical retrieval with BM25 excels at exactly these queries, because it scores documents by matching terms weighted by inverse document frequency, so a rare token like an error code receives a very high weight. Hybrid search runs dense and lexical retrieval in parallel and merges the result lists. [3]\n\nDense retrieval struggles with exact identifiers that the embedding model has never seen, such as error codes, product SKUs, function names and version numbers. A query for an internal code may retrieve passages about vaguely similar topics instead of the single passage containing the code. [4]",
       "retrieved_chunk_ids": [
         "4c195752-3af6-594c-8669-6934e18bec8c",
         "95a3ffa9-93f8-5041-9043-4ad2d5f9d288",
@@ -1794,24 +1989,24 @@
       "strategy": "hybrid_rerank",
       "question": "List the SEV1 obligations: acknowledgement time, escalation time, status update cadence and status page deadline.",
       "retrieval_metrics": {
-        "mrr": 1.0,
-        "ndcg@5": 1.0,
+        "precision@5": 0.4,
         "recall@5": 1.0,
         "hit_rate@5": 1.0,
-        "latency_ms": 748.57,
-        "query_type": "multi_chunk",
-        "precision@5": 0.4,
+        "mrr": 1.0,
+        "ndcg@5": 1.0,
         "relevant_chunk_ids": [
           "1653ba3b-736f-5c86-9efb-02aef5ac31b2",
           "95a3ffa9-93f8-5041-9043-4ad2d5f9d288"
-        ]
+        ],
+        "query_type": "multi_chunk",
+        "latency_ms": 686.38
       },
       "ragas_metrics": {
-        "attempts": 1,
         "answer_status": "verified",
-        "generation_mode": "extractive"
+        "generation_mode": "extractive",
+        "attempts": 1
       },
-      "generated_answer": "LEDG-7700 is always a SEV1 because it may indicate misrouted funds. Communication During a SEV1, the incident commander posts a status update in the incident channel every 30 minutes and updates the public status page within 20 minutes of declaration. [1]\n\nSeverity levels SEV1 means customer payments are failing or funds may be misrouted for more than 5 percent of transactions. A SEV1 must be acknowledged by the on-call engineer within 5 minutes and escalated to the incident commander within 15 minutes. [2]\n\nFor example, `Cache-Control: max-age=60, stale-while-revalidate=300` serves fresh content for 60 seconds, then for the next 300 seconds serves stale content instantly while fetching an update. [4]",
+      "generated_answer": "During a SEV1, the incident commander posts a status update in the incident channel every 30 minutes and updates the public status page within 20 minutes of declaration. [1]\n\nA SEV1 must be acknowledged by the on-call engineer within 5 minutes and escalated to the incident commander within 15 minutes. [2]",
       "retrieved_chunk_ids": [
         "95a3ffa9-93f8-5041-9043-4ad2d5f9d288",
         "1653ba3b-736f-5c86-9efb-02aef5ac31b2",
@@ -1825,23 +2020,23 @@
       "strategy": "hybrid_rerank",
       "question": "How do I diagnose a pod in CrashLoopBackOff, and what are its common causes?",
       "retrieval_metrics": {
-        "mrr": 1.0,
-        "ndcg@5": 1.0,
+        "precision@5": 0.2,
         "recall@5": 1.0,
         "hit_rate@5": 1.0,
-        "latency_ms": 491.83,
-        "query_type": "multi_chunk",
-        "precision@5": 0.2,
+        "mrr": 1.0,
+        "ndcg@5": 1.0,
         "relevant_chunk_ids": [
           "baab8a8d-3f88-5efd-ac33-af3fcce5663b"
-        ]
+        ],
+        "query_type": "multi_chunk",
+        "latency_ms": 443.38
       },
       "ragas_metrics": {
-        "attempts": 1,
         "answer_status": "verified",
-        "generation_mode": "extractive"
+        "generation_mode": "extractive",
+        "attempts": 1
       },
-      "generated_answer": "To diagnose it, run `kubectl logs <pod> --previous` to read the output of the container instance that crashed, and `kubectl describe pod <pod>` to see the last state, exit code and recent events. Common causes include a missing environment variable or config file, a failing database connection at startup, an incorrect container command, and a liveness probe that kills a slow-starting application. [1]\n\nTypical causes are a misspelled image name or tag, a tag that was never pushed, or a private registry without a configured `imagePullSecrets` entry. The events section of `kubectl describe pod` shows the exact registry error message. [2]\n\nA readiness probe decides whether a pod should receive traffic; a failing readiness probe removes the pod from Service endpoints without restarting it. If the database becomes slow, every pod fails its liveness check and restarts at once, turning a partial outage into a full one. [3]",
+      "generated_answer": "To diagnose it, run `kubectl logs <pod> --previous` to read the output of the container instance that crashed, and `kubectl describe pod <pod>` to see the last state, exit code and recent events. Common causes include a missing environment variable or config file, a failing database connection at startup, an incorrect container command, and a liveness probe that kills a slow-starting application. [1]",
       "retrieved_chunk_ids": [
         "baab8a8d-3f88-5efd-ac33-af3fcce5663b",
         "d5b541b2-10fd-5290-950d-dedd6d33785b",
@@ -1855,23 +2050,23 @@
       "strategy": "hybrid_rerank",
       "question": "How does Reciprocal Rank Fusion merge result lists and why does it not need score normalization?",
       "retrieval_metrics": {
-        "mrr": 1.0,
-        "ndcg@5": 1.0,
+        "precision@5": 0.2,
         "recall@5": 1.0,
         "hit_rate@5": 1.0,
-        "latency_ms": 440.59,
-        "query_type": "multi_chunk",
-        "precision@5": 0.2,
+        "mrr": 1.0,
+        "ndcg@5": 1.0,
         "relevant_chunk_ids": [
           "5f68fd4a-047a-5989-a197-2bf2363acfab"
-        ]
+        ],
+        "query_type": "multi_chunk",
+        "latency_ms": 426.89
       },
       "ragas_metrics": {
-        "attempts": 1,
         "answer_status": "verified",
-        "generation_mode": "extractive"
+        "generation_mode": "extractive",
+        "attempts": 1
       },
-      "generated_answer": "Reciprocal Rank Fusion merges rankings using only rank positions: each document receives the sum of 1 divided by (k plus its rank) across lists, with k commonly set to 60. Because only ranks are used, RRF needs no score normalization between the incompatible cosine and BM25 scales. [1]\n\nWhen vectors are normalized to unit length, cosine similarity and dot product produce identical rankings, which is why many systems normalize embeddings at indexing time. [2]\n\nA covering index contains every column a query needs, which allows an index-only scan: the engine answers the query from the index alone without visiting the table heap. [3]",
+      "generated_answer": "Hybrid search runs dense and lexical retrieval in parallel and merges the result lists. Reciprocal Rank Fusion merges rankings using only rank positions: each document receives the sum of 1 divided by (k plus its rank) across lists, with k commonly set to 60. Because only ranks are used, RRF needs no score normalization between the incompatible cosine and BM25 scales. [1]",
       "retrieved_chunk_ids": [
         "5f68fd4a-047a-5989-a197-2bf2363acfab",
         "4c195752-3af6-594c-8669-6934e18bec8c",
@@ -1885,26 +2080,26 @@
       "strategy": "hybrid_rerank",
       "question": "What happens when the limit is exceeded?",
       "retrieval_metrics": {
-        "mrr": 1.0,
-        "ndcg@5": 0.7365896932159578,
+        "precision@5": 0.6,
         "recall@5": 0.75,
         "hit_rate@5": 1.0,
-        "latency_ms": 426.65,
-        "query_type": "ambiguous",
-        "precision@5": 0.6,
+        "mrr": 1.0,
+        "ndcg@5": 0.7365896932159578,
         "relevant_chunk_ids": [
           "7200be43-3d77-5d90-bd39-52db1cce52a7",
           "7e596262-d51a-579e-89c4-767b661f6632",
           "baab8a8d-3f88-5efd-ac33-af3fcce5663b",
           "d135e030-2580-577c-afcf-d3c3b5d70cf5"
-        ]
+        ],
+        "query_type": "ambiguous",
+        "latency_ms": 463.47
       },
       "ragas_metrics": {
-        "attempts": 1,
         "answer_status": "verified",
-        "generation_mode": "extractive"
+        "generation_mode": "extractive",
+        "attempts": 1
       },
-      "generated_answer": "Many APIs also expose `X-RateLimit-Limit`, `X-RateLimit-Remaining` and `X-RateLimit-Reset` headers so that well-behaved clients can pace themselves before hitting the limit. [1]\n\nIP-based limits are unreliable behind carrier-grade NAT, where thousands of mobile users share an address. Authenticated endpoints should key on the API key or account, and expensive endpoints such as search or export should carry separate, lower limits than cheap reads. [2]\n\nRequests are what the scheduler reserves for a container; limits are the maximum it may use. CPU above the limit is throttled, while memory above the limit triggers an OOM kill. [3]",
+      "generated_answer": "When a client exceeds its limit, the API should respond with HTTP status `429 Too Many Requests`. [1]\n\nWhen a container exceeds its memory limit, the Linux kernel out-of-memory killer terminates it and Kubernetes reports the reason `OOMKilled`. [5]",
       "retrieved_chunk_ids": [
         "7e596262-d51a-579e-89c4-767b661f6632",
         "46d03ec7-4a65-509a-a14f-e4f1c41c834e",
@@ -1918,23 +2113,23 @@
       "strategy": "hybrid_rerank",
       "question": "How do I make it faster?",
       "retrieval_metrics": {
-        "mrr": 0.5,
-        "ndcg@5": 0.6797310500037655,
+        "precision@5": 0.6,
         "recall@5": 1.0,
         "hit_rate@5": 1.0,
-        "latency_ms": 440.48,
-        "query_type": "ambiguous",
-        "precision@5": 0.6,
+        "mrr": 0.5,
+        "ndcg@5": 0.6797310500037655,
         "relevant_chunk_ids": [
           "4c195752-3af6-594c-8669-6934e18bec8c",
           "bb9b2c24-f383-5042-988c-cadc01087787",
           "f6c2e751-89af-531b-a058-2c45ddebaf4b"
-        ]
+        ],
+        "query_type": "ambiguous",
+        "latency_ms": 475.82
       },
       "ragas_metrics": {
-        "attempts": 0,
         "answer_status": "insufficient_evidence",
-        "generation_mode": "none"
+        "generation_mode": "none",
+        "attempts": 0
       },
       "generated_answer": "I couldn't find sufficient evidence in the uploaded documents to answer this question.",
       "retrieved_chunk_ids": [
@@ -1950,19 +2145,19 @@
       "strategy": "hybrid_rerank",
       "question": "What is the refund policy for international wire transfers?",
       "retrieval_metrics": {
-        "mrr": null,
-        "ndcg@5": null,
+        "precision@5": null,
         "recall@5": null,
         "hit_rate@5": null,
-        "latency_ms": 438.27,
+        "mrr": null,
+        "ndcg@5": null,
+        "relevant_chunk_ids": [],
         "query_type": "insufficient_evidence",
-        "precision@5": null,
-        "relevant_chunk_ids": []
+        "latency_ms": 492.24
       },
       "ragas_metrics": {
-        "attempts": 0,
         "answer_status": "insufficient_evidence",
-        "generation_mode": "none"
+        "generation_mode": "none",
+        "attempts": 0
       },
       "generated_answer": "I couldn't find sufficient evidence in the uploaded documents to answer this question.",
       "retrieved_chunk_ids": [
@@ -1978,21 +2173,21 @@
       "strategy": "hybrid_rerank",
       "question": "Which Kubernetes version introduced sidecar containers as a stable feature?",
       "retrieval_metrics": {
-        "mrr": null,
-        "ndcg@5": null,
+        "precision@5": null,
         "recall@5": null,
         "hit_rate@5": null,
-        "latency_ms": 519.06,
+        "mrr": null,
+        "ndcg@5": null,
+        "relevant_chunk_ids": [],
         "query_type": "insufficient_evidence",
-        "precision@5": null,
-        "relevant_chunk_ids": []
+        "latency_ms": 450.77
       },
       "ragas_metrics": {
-        "attempts": 1,
         "answer_status": "verified",
-        "generation_mode": "extractive"
+        "generation_mode": "extractive",
+        "attempts": 1
       },
-      "generated_answer": "To diagnose it, run `kubectl logs <pod> --previous` to read the output of the container instance that crashed, and `kubectl describe pod <pod>` to see the last state, exit code and recent events. Common causes include a missing environment variable or config file, a failing database connection at startup, an incorrect container command, and a liveness probe that kills a slow-starting application. [1]\n\nThe container exits with exit code 137, which is 128 plus signal 9 (SIGKILL). For JVM workloads, configure `-XX:MaxRAMPercentage` so the heap respects the container limit. [2]\n\nRequests are what the scheduler reserves for a container; limits are the maximum it may use. [3]",
+      "generated_answer": "When a container exceeds its memory limit, the Linux kernel out-of-memory killer terminates it and Kubernetes reports the reason `OOMKilled`. [1]\n\nExit code 143 is 128 plus signal 15 (SIGTERM) and usually indicates a graceful shutdown requested by Kubernetes, for example during a rolling update. Kubernetes uses three probe types. [2]",
       "retrieved_chunk_ids": [
         "baab8a8d-3f88-5efd-ac33-af3fcce5663b",
         "d5b541b2-10fd-5290-950d-dedd6d33785b",
@@ -2006,17 +2201,17 @@
       "strategy": "vector",
       "question": "What exit code does a container have when it is OOMKilled?",
       "retrieval_metrics": {
-        "mrr": 1.0,
-        "ndcg@5": 1.0,
+        "precision@5": 0.4,
         "recall@5": 1.0,
         "hit_rate@5": 1.0,
-        "latency_ms": 7.85,
-        "query_type": "direct_factual",
-        "precision@5": 0.4,
+        "mrr": 1.0,
+        "ndcg@5": 1.0,
         "relevant_chunk_ids": [
           "baab8a8d-3f88-5efd-ac33-af3fcce5663b",
           "d5b541b2-10fd-5290-950d-dedd6d33785b"
-        ]
+        ],
+        "query_type": "direct_factual",
+        "latency_ms": 7.6
       },
       "ragas_metrics": {},
       "generated_answer": null,
@@ -2033,16 +2228,16 @@
       "strategy": "vector",
       "question": "How long are idempotency keys stored by the payments platform?",
       "retrieval_metrics": {
-        "mrr": 0.5,
-        "ndcg@5": 0.6309297535714575,
+        "precision@5": 0.2,
         "recall@5": 1.0,
         "hit_rate@5": 1.0,
-        "latency_ms": 4.26,
-        "query_type": "direct_factual",
-        "precision@5": 0.2,
+        "mrr": 0.5,
+        "ndcg@5": 0.6309297535714575,
         "relevant_chunk_ids": [
           "95a3ffa9-93f8-5041-9043-4ad2d5f9d288"
-        ]
+        ],
+        "query_type": "direct_factual",
+        "latency_ms": 6.07
       },
       "ragas_metrics": {},
       "generated_answer": null,
@@ -2059,16 +2254,16 @@
       "strategy": "vector",
       "question": "PAY-4012",
       "retrieval_metrics": {
-        "mrr": 1.0,
-        "ndcg@5": 1.0,
+        "precision@5": 0.2,
         "recall@5": 1.0,
         "hit_rate@5": 1.0,
-        "latency_ms": 2.65,
-        "query_type": "exact_keyword",
-        "precision@5": 0.2,
+        "mrr": 1.0,
+        "ndcg@5": 1.0,
         "relevant_chunk_ids": [
           "1653ba3b-736f-5c86-9efb-02aef5ac31b2"
-        ]
+        ],
+        "query_type": "exact_keyword",
+        "latency_ms": 5.76
       },
       "ragas_metrics": {},
       "generated_answer": null,
@@ -2085,16 +2280,16 @@
       "strategy": "vector",
       "question": "When should GW_FAILOVER_SECONDARY be used?",
       "retrieval_metrics": {
-        "mrr": 1.0,
-        "ndcg@5": 1.0,
+        "precision@5": 0.2,
         "recall@5": 1.0,
         "hit_rate@5": 1.0,
-        "latency_ms": 3.58,
-        "query_type": "exact_keyword",
-        "precision@5": 0.2,
+        "mrr": 1.0,
+        "ndcg@5": 1.0,
         "relevant_chunk_ids": [
           "1653ba3b-736f-5c86-9efb-02aef5ac31b2"
-        ]
+        ],
+        "query_type": "exact_keyword",
+        "latency_ms": 6.16
       },
       "ragas_metrics": {},
       "generated_answer": null,
@@ -2111,16 +2306,16 @@
       "strategy": "vector",
       "question": "What does idx_scan in pg_stat_user_indexes tell me?",
       "retrieval_metrics": {
-        "mrr": 1.0,
-        "ndcg@5": 1.0,
+        "precision@5": 0.2,
         "recall@5": 1.0,
         "hit_rate@5": 1.0,
-        "latency_ms": 4.34,
-        "query_type": "exact_keyword",
-        "precision@5": 0.2,
+        "mrr": 1.0,
+        "ndcg@5": 1.0,
         "relevant_chunk_ids": [
           "b741ef29-4a08-569c-a419-8e6ed4ceeeb8"
-        ]
+        ],
+        "query_type": "exact_keyword",
+        "latency_ms": 7.89
       },
       "ragas_metrics": {},
       "generated_answer": null,
@@ -2137,17 +2332,17 @@
       "strategy": "vector",
       "question": "How can a cache keep answering users quickly while it fetches a newer copy of a page in the background?",
       "retrieval_metrics": {
-        "mrr": 0.5,
-        "ndcg@5": 0.6934264036172708,
+        "precision@5": 0.4,
         "recall@5": 1.0,
         "hit_rate@5": 1.0,
-        "latency_ms": 4.76,
-        "query_type": "semantic",
-        "precision@5": 0.4,
+        "mrr": 0.5,
+        "ndcg@5": 0.6934264036172708,
         "relevant_chunk_ids": [
           "10f1471d-5fea-55b8-af24-9fc5a5446730",
           "7a2859de-8ba3-5ba4-80da-d2b8bafe0d6e"
-        ]
+        ],
+        "query_type": "semantic",
+        "latency_ms": 7.44
       },
       "ragas_metrics": {},
       "generated_answer": null,
@@ -2164,16 +2359,16 @@
       "strategy": "vector",
       "question": "Why might adding many indexes make my inserts slower?",
       "retrieval_metrics": {
-        "mrr": 1.0,
-        "ndcg@5": 1.0,
+        "precision@5": 0.2,
         "recall@5": 1.0,
         "hit_rate@5": 1.0,
-        "latency_ms": 3.88,
-        "query_type": "semantic",
-        "precision@5": 0.2,
+        "mrr": 1.0,
+        "ndcg@5": 1.0,
         "relevant_chunk_ids": [
           "b741ef29-4a08-569c-a419-8e6ed4ceeeb8"
-        ]
+        ],
+        "query_type": "semantic",
+        "latency_ms": 5.94
       },
       "ragas_metrics": {},
       "generated_answer": null,
@@ -2190,16 +2385,16 @@
       "strategy": "vector",
       "question": "How can an algorithm allow short bursts of traffic but still enforce an average request rate?",
       "retrieval_metrics": {
-        "mrr": 0.5,
-        "ndcg@5": 0.6309297535714575,
+        "precision@5": 0.2,
         "recall@5": 1.0,
         "hit_rate@5": 1.0,
-        "latency_ms": 4.81,
-        "query_type": "semantic",
-        "precision@5": 0.2,
+        "mrr": 0.5,
+        "ndcg@5": 0.6309297535714575,
         "relevant_chunk_ids": [
           "7e596262-d51a-579e-89c4-767b661f6632"
-        ]
+        ],
+        "query_type": "semantic",
+        "latency_ms": 6.8
       },
       "ragas_metrics": {},
       "generated_answer": null,
@@ -2216,17 +2411,17 @@
       "strategy": "vector",
       "question": "What is the difference between a liveness probe and a readiness probe?",
       "retrieval_metrics": {
-        "mrr": 1.0,
-        "ndcg@5": 0.8503449055347546,
+        "precision@5": 0.4,
         "recall@5": 1.0,
         "hit_rate@5": 1.0,
-        "latency_ms": 3.9,
-        "query_type": "technical_terminology",
-        "precision@5": 0.4,
+        "mrr": 1.0,
+        "ndcg@5": 0.8503449055347546,
         "relevant_chunk_ids": [
           "7200be43-3d77-5d90-bd39-52db1cce52a7",
           "d5b541b2-10fd-5290-950d-dedd6d33785b"
-        ]
+        ],
+        "query_type": "technical_terminology",
+        "latency_ms": 5.3
       },
       "ragas_metrics": {},
       "generated_answer": null,
@@ -2243,16 +2438,16 @@
       "strategy": "vector",
       "question": "What does the no-cache directive actually do?",
       "retrieval_metrics": {
-        "mrr": 1.0,
-        "ndcg@5": 1.0,
+        "precision@5": 0.2,
         "recall@5": 1.0,
         "hit_rate@5": 1.0,
-        "latency_ms": 3.82,
-        "query_type": "technical_terminology",
-        "precision@5": 0.2,
+        "mrr": 1.0,
+        "ndcg@5": 1.0,
         "relevant_chunk_ids": [
           "0ab82844-2c84-50da-9e82-8ad788d32a64"
-        ]
+        ],
+        "query_type": "technical_terminology",
+        "latency_ms": 6.14
       },
       "ragas_metrics": {},
       "generated_answer": null,
@@ -2269,16 +2464,16 @@
       "strategy": "vector",
       "question": "What is HNSW and which parameters tune it?",
       "retrieval_metrics": {
-        "mrr": 1.0,
-        "ndcg@5": 1.0,
+        "precision@5": 0.2,
         "recall@5": 1.0,
         "hit_rate@5": 1.0,
-        "latency_ms": 3.47,
-        "query_type": "technical_terminology",
-        "precision@5": 0.2,
+        "mrr": 1.0,
+        "ndcg@5": 1.0,
         "relevant_chunk_ids": [
           "bb9b2c24-f383-5042-988c-cadc01087787"
-        ]
+        ],
+        "query_type": "technical_terminology",
+        "latency_ms": 7.93
       },
       "ragas_metrics": {},
       "generated_answer": null,
@@ -2295,17 +2490,17 @@
       "strategy": "vector",
       "question": "Which HTTP status code and header should an API use to tell clients to slow down, and how does that relate to caching headers like Retry-After or Cache-Control?",
       "retrieval_metrics": {
-        "mrr": 1.0,
-        "ndcg@5": 0.9197207891481876,
+        "precision@5": 0.4,
         "recall@5": 1.0,
         "hit_rate@5": 1.0,
-        "latency_ms": 6.87,
-        "query_type": "multi_document",
-        "precision@5": 0.4,
+        "mrr": 1.0,
+        "ndcg@5": 0.9197207891481876,
         "relevant_chunk_ids": [
           "0ab82844-2c84-50da-9e82-8ad788d32a64",
           "7e596262-d51a-579e-89c4-767b661f6632"
-        ]
+        ],
+        "query_type": "multi_document",
+        "latency_ms": 9.5
       },
       "ragas_metrics": {},
       "generated_answer": null,
@@ -2322,18 +2517,18 @@
       "strategy": "vector",
       "question": "Why does keyword search complement dense embeddings for queries containing error codes such as LEDG-7700?",
       "retrieval_metrics": {
-        "mrr": 1.0,
-        "ndcg@5": 0.46927872602275644,
+        "precision@5": 0.2,
         "recall@5": 0.3333333333333333,
         "hit_rate@5": 1.0,
-        "latency_ms": 5.17,
-        "query_type": "multi_document",
-        "precision@5": 0.2,
+        "mrr": 1.0,
+        "ndcg@5": 0.46927872602275644,
         "relevant_chunk_ids": [
           "1653ba3b-736f-5c86-9efb-02aef5ac31b2",
           "95a3ffa9-93f8-5041-9043-4ad2d5f9d288",
           "bb9b2c24-f383-5042-988c-cadc01087787"
-        ]
+        ],
+        "query_type": "multi_document",
+        "latency_ms": 8.12
       },
       "ragas_metrics": {},
       "generated_answer": null,
@@ -2350,17 +2545,17 @@
       "strategy": "vector",
       "question": "List the SEV1 obligations: acknowledgement time, escalation time, status update cadence and status page deadline.",
       "retrieval_metrics": {
-        "mrr": 1.0,
-        "ndcg@5": 1.0,
+        "precision@5": 0.4,
         "recall@5": 1.0,
         "hit_rate@5": 1.0,
-        "latency_ms": 5.06,
-        "query_type": "multi_chunk",
-        "precision@5": 0.4,
+        "mrr": 1.0,
+        "ndcg@5": 1.0,
         "relevant_chunk_ids": [
           "1653ba3b-736f-5c86-9efb-02aef5ac31b2",
           "95a3ffa9-93f8-5041-9043-4ad2d5f9d288"
-        ]
+        ],
+        "query_type": "multi_chunk",
+        "latency_ms": 6.82
       },
       "ragas_metrics": {},
       "generated_answer": null,
@@ -2377,16 +2572,16 @@
       "strategy": "vector",
       "question": "How do I diagnose a pod in CrashLoopBackOff, and what are its common causes?",
       "retrieval_metrics": {
-        "mrr": 1.0,
-        "ndcg@5": 1.0,
+        "precision@5": 0.2,
         "recall@5": 1.0,
         "hit_rate@5": 1.0,
-        "latency_ms": 5.2,
-        "query_type": "multi_chunk",
-        "precision@5": 0.2,
+        "mrr": 1.0,
+        "ndcg@5": 1.0,
         "relevant_chunk_ids": [
           "baab8a8d-3f88-5efd-ac33-af3fcce5663b"
-        ]
+        ],
+        "query_type": "multi_chunk",
+        "latency_ms": 6.79
       },
       "ragas_metrics": {},
       "generated_answer": null,
@@ -2403,16 +2598,16 @@
       "strategy": "vector",
       "question": "How does Reciprocal Rank Fusion merge result lists and why does it not need score normalization?",
       "retrieval_metrics": {
-        "mrr": 1.0,
-        "ndcg@5": 1.0,
+        "precision@5": 0.2,
         "recall@5": 1.0,
         "hit_rate@5": 1.0,
-        "latency_ms": 4.18,
-        "query_type": "multi_chunk",
-        "precision@5": 0.2,
+        "mrr": 1.0,
+        "ndcg@5": 1.0,
         "relevant_chunk_ids": [
           "5f68fd4a-047a-5989-a197-2bf2363acfab"
-        ]
+        ],
+        "query_type": "multi_chunk",
+        "latency_ms": 6.74
       },
       "ragas_metrics": {},
       "generated_answer": null,
@@ -2429,19 +2624,19 @@
       "strategy": "vector",
       "question": "What happens when the limit is exceeded?",
       "retrieval_metrics": {
-        "mrr": 1.0,
-        "ndcg@5": 0.6366824387328317,
+        "precision@5": 0.4,
         "recall@5": 0.5,
         "hit_rate@5": 1.0,
-        "latency_ms": 3.12,
-        "query_type": "ambiguous",
-        "precision@5": 0.4,
+        "mrr": 1.0,
+        "ndcg@5": 0.6366824387328317,
         "relevant_chunk_ids": [
           "7200be43-3d77-5d90-bd39-52db1cce52a7",
           "7e596262-d51a-579e-89c4-767b661f6632",
           "baab8a8d-3f88-5efd-ac33-af3fcce5663b",
           "d135e030-2580-577c-afcf-d3c3b5d70cf5"
-        ]
+        ],
+        "query_type": "ambiguous",
+        "latency_ms": 3.89
       },
       "ragas_metrics": {},
       "generated_answer": null,
@@ -2458,18 +2653,18 @@
       "strategy": "vector",
       "question": "How do I make it faster?",
       "retrieval_metrics": {
-        "mrr": 1.0,
-        "ndcg@5": 0.9060254355346823,
+        "precision@5": 0.6,
         "recall@5": 1.0,
         "hit_rate@5": 1.0,
-        "latency_ms": 3.01,
-        "query_type": "ambiguous",
-        "precision@5": 0.6,
+        "mrr": 1.0,
+        "ndcg@5": 0.9060254355346823,
         "relevant_chunk_ids": [
           "4c195752-3af6-594c-8669-6934e18bec8c",
           "bb9b2c24-f383-5042-988c-cadc01087787",
           "f6c2e751-89af-531b-a058-2c45ddebaf4b"
-        ]
+        ],
+        "query_type": "ambiguous",
+        "latency_ms": 4.51
       },
       "ragas_metrics": {},
       "generated_answer": null,
@@ -2486,14 +2681,14 @@
       "strategy": "vector",
       "question": "What is the refund policy for international wire transfers?",
       "retrieval_metrics": {
-        "mrr": null,
-        "ndcg@5": null,
+        "precision@5": null,
         "recall@5": null,
         "hit_rate@5": null,
-        "latency_ms": 3.62,
+        "mrr": null,
+        "ndcg@5": null,
+        "relevant_chunk_ids": [],
         "query_type": "insufficient_evidence",
-        "precision@5": null,
-        "relevant_chunk_ids": []
+        "latency_ms": 5.24
       },
       "ragas_metrics": {},
       "generated_answer": null,
@@ -2510,14 +2705,14 @@
       "strategy": "vector",
       "question": "Which Kubernetes version introduced sidecar containers as a stable feature?",
       "retrieval_metrics": {
-        "mrr": null,
-        "ndcg@5": null,
+        "precision@5": null,
         "recall@5": null,
         "hit_rate@5": null,
-        "latency_ms": 6.17,
+        "mrr": null,
+        "ndcg@5": null,
+        "relevant_chunk_ids": [],
         "query_type": "insufficient_evidence",
-        "precision@5": null,
-        "relevant_chunk_ids": []
+        "latency_ms": 5.27
       },
       "ragas_metrics": {},
       "generated_answer": null,
