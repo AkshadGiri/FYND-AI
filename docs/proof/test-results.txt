@@ -136,93 +136,110 @@ tests/test_security.py::test_api_docs_are_off_in_production[/docs] PASSED
 tests/test_security.py::test_api_docs_are_off_in_production[/redoc] PASSED
 tests/test_security.py::test_api_docs_are_off_in_production[/openapi.json] PASSED
 tests/test_security.py::test_api_docs_are_off_in_production[/docs/oauth2-redirect] PASSED
-============================ 135 passed in 42.73s =============================
+============================ 135 passed in 40.67s =============================
 
 == Frontend ==
- ✓ src/csp.test.ts > allows only the site itself and the API origin 5ms
+ ✓ src/lib/activity.test.ts > counts per local day, keeps empty days and ignores anything older 10ms
+ ✓ src/lib/auth.test.tsx > 401 clears the token and goes to sign in 173ms
+ ✓ src/lib/auth.test.tsx > network error keeps the token, says the server is waking up, and recovers 96ms
+ ✓ src/lib/auth.test.tsx > 502 keeps the token, says the server is waking up, and recovers 150ms
+ ✓ src/lib/auth.test.tsx > says the server is waking up while the first request hangs 18ms
+ ✓ src/components/ErrorBoundary.test.tsx > replaces a crashed page with a reload button and recovers on navigation 760ms
+ ✓ src/lib/auth.test.tsx > backs off, gives up after 90 seconds with the token kept, and can try again 467ms
+ ✓ src/lib/auth.test.tsx > a late 401 for a replaced token does not sign out the new session 49ms
+ ✓ src/components/ui/sheet.test.tsx > locks background scrolling without injecting a style tag 673ms
+ ✓ src/features/inspector/StageMatrix.test.tsx > orders passages by the final result and keeps each stage's own rank and score 7ms
+ ✓ src/features/inspector/StageMatrix.test.tsx > tells apart stages that were not used and passages that a stage did not find 881ms
+ ✓ src/components/ui/confirm.test.tsx > Delete document answers true 830ms
+ ✓ src/components/ui/confirm.test.tsx > Cancel answers false 176ms
+ ✓ src/components/ui/confirm.test.tsx > Escape means no 146ms
+ ✓ src/pages/forms.test.tsx > sign-up uses the server's password minimum 803ms
+ ✓ src/pages/Documents.test.tsx > lists one result per file, with the reason 1123ms
+ ✓ src/pages/forms.test.tsx > password change uses the server's password minimum 64ms
+ ✓ src/pages/Documents.test.tsx > shows the allowed types, size limit and remaining space 115ms
+ ✓ src/pages/forms.test.tsx > an empty workspace gets onboarding instead of zeros and dashes 307ms
+ ✓ src/pages/Documents.test.tsx > disables Upload while uploading 323ms
+ ✓ src/features/chat/AnswerView.test.tsx > renders clickable citations and flags invalid ids 536ms
+ ✓ src/features/chat/AnswerView.test.tsx > marks each paragraph with its validation status 53ms
+ ✓ src/features/chat/AnswerView.test.tsx > does not show paragraphs that the server removed from a failed answer 32ms
+ ✓ src/pages/Documents.test.tsx > View guide.md shows its error and cannot be clicked twice 303ms
+ ✓ src/pages/forms.test.tsx > the overview shows measured values, and words where nothing was measured 453ms
+ ✓ src/pages/forms.test.tsx > says that citations match their sources, not that the answer is verified 6ms
+ ✓ src/pages/forms.test.tsx > Inspector shows the rewritten query next to the original 152ms
+ ✓ src/features/chat/AnswerView.test.tsx > renders Markdown with citations inside it 250ms
+ ✓ src/features/chat/AnswerView.test.tsx > keeps a code block with blank lines in one piece, and numbering across items 52ms
+ ✓ src/features/chat/AnswerView.test.tsx > never renders raw HTML, images or script links 66ms
+ ✓ src/pages/Chat.test.tsx > survives scrollIntoView returning a Promise (Chrome/Edge 150+) 845ms
+ ✓ src/pages/Documents.test.tsx > Reindex guide.md shows its error and cannot be clicked twice 255ms
+ ✓ src/pages/Documents.test.tsx > Delete guide.md shows its error and cannot be clicked twice 236ms
+ ✓ src/pages/Documents.test.tsx > has no command-line instructions in the empty state 88ms
+ ✓ src/pages/Chat.test.tsx > aborts on New conversation and ignores late events from the old stream 570ms
+ ✓ src/pages/Documents.test.tsx > filters by name and says how many match 287ms
+ ✓ src/pages/Documents.test.tsx > opens the document named in the URL 194ms
+ ✓ src/csp.test.ts > allows only the site itself and the API origin 6ms
+ ✓ src/pages/Chat.test.tsx > aborts when another conversation is opened, leaving its turns untouched 406ms
+ ✓ src/pages/Chat.test.tsx > shows the last conversation clicked even if an earlier one loads later 199ms
+ ✓ src/pages/Chat.test.tsx > aborts on unmount 97ms
+ ✓ src/pages/Chat.test.tsx > Stop keeps the partial text, labels it unvalidated, and Retry asks again 296ms
+ ✓ src/pages/Chat.test.tsx > does not hang on Generating when the connection drops without a final event 164ms
  ✓ src/lib/utils.test.ts > never renders a missing metric as a number 4ms
  ✓ src/lib/utils.test.ts > every strategy has a fixed label and color 1ms
+ ✓ src/pages/Chat.test.tsx > puts a new conversation in the URL without interrupting its answer 138ms
+ ✓ src/pages/access.test.tsx > Inspector: every field is labelled, numbers can be cleared and are checked on submit 534ms
+ ✓ src/pages/access.test.tsx > Admin: search is labelled, and disabling asks first 169ms
  ✓ src/effects.test.ts > no effect implicitly returns an expression or is async 6ms
- ✓ src/components/ErrorBoundary.test.tsx > replaces a crashed page with a reload button and recovers on navigation 289ms
- ✓ src/lib/auth.test.tsx > 401 clears the token and goes to sign in 107ms
- ✓ src/lib/auth.test.tsx > network error keeps the token, says the server is waking up, and recovers 20ms
- ✓ src/lib/auth.test.tsx > 502 keeps the token, says the server is waking up, and recovers 15ms
- ✓ src/lib/auth.test.tsx > says the server is waking up while the first request hangs 9ms
- ✓ src/lib/auth.test.tsx > backs off, gives up after 90 seconds with the token kept, and can try again 242ms
- ✓ src/lib/auth.test.tsx > a late 401 for a replaced token does not sign out the new session 9ms
- ✓ src/components/ui/sheet.test.tsx > locks background scrolling without injecting a style tag 319ms
- ✓ src/pages/Documents.test.tsx > lists one result per file, with the reason 434ms
- ✓ src/pages/Documents.test.tsx > shows the allowed types, size limit and remaining space 40ms
- ✓ src/pages/forms.test.tsx > sign-up uses the server's password minimum 312ms
- ✓ src/pages/forms.test.tsx > password change uses the server's password minimum 40ms
- ✓ src/pages/forms.test.tsx > has no dangling separator after Precision@5 before the first evaluation 42ms
- ✓ src/pages/forms.test.tsx > says that citations match their sources, not that the answer is verified 7ms
- ✓ src/pages/forms.test.tsx > Inspector shows the rewritten query next to the original 68ms
- ✓ src/pages/Documents.test.tsx > disables Upload while uploading 106ms
- ✓ src/pages/Documents.test.tsx > View guide.md shows its error and cannot be clicked twice 102ms
- ✓ src/features/chat/AnswerView.test.tsx > renders clickable citations and flags invalid ids 254ms
- ✓ src/features/chat/AnswerView.test.tsx > marks each paragraph with its validation status 15ms
- ✓ src/features/chat/AnswerView.test.tsx > does not show paragraphs that the server removed from a failed answer 9ms
- ✓ src/features/chat/AnswerView.test.tsx > renders Markdown with citations inside it 91ms
- ✓ src/features/chat/AnswerView.test.tsx > keeps a code block with blank lines in one piece, and numbering across items 16ms
- ✓ src/features/chat/AnswerView.test.tsx > never renders raw HTML, images or script links 32ms
- ✓ src/pages/Documents.test.tsx > Reindex guide.md shows its error and cannot be clicked twice 110ms
- ✓ src/pages/Documents.test.tsx > Delete guide.md shows its error and cannot be clicked twice 102ms
- ✓ src/pages/Documents.test.tsx > has no command-line instructions in the empty state 33ms
- ✓ src/pages/Chat.test.tsx > survives scrollIntoView returning a Promise (Chrome/Edge 150+) 418ms
- ✓ src/pages/Chat.test.tsx > aborts on New conversation and ignores late events from the old stream 205ms
- ✓ src/pages/Chat.test.tsx > aborts when another conversation is opened, leaving its turns untouched 160ms
- ✓ src/pages/Chat.test.tsx > shows the last conversation clicked even if an earlier one loads later 135ms
- ✓ src/pages/Chat.test.tsx > aborts on unmount 78ms
- ✓ src/pages/access.test.tsx > Inspector: every field is labelled, numbers can be cleared and are checked on submit 335ms
- ✓ src/pages/access.test.tsx > Admin: search is labelled, and disabling asks first 131ms
- ✓ src/pages/access.test.tsx > Evaluation: every field is labelled and strategies say whether they are selected 52ms
- ✓ src/pages/Chat.test.tsx > Stop keeps the partial text, labels it unvalidated, and Retry asks again 214ms
- ✓ src/pages/access.test.tsx > each route sets the page title, and the phone menu closes after navigating 170ms
+ ✓ src/pages/Chat.test.tsx > restores the conversation in the URL, and Back returns to the previous one 319ms
+ ✓ src/pages/Chat.test.tsx > says so when the conversation in the URL cannot be opened 86ms
+ ✓ src/pages/access.test.tsx > Evaluation: every field is labelled and strategies say whether they are selected 72ms
+ ✓ src/pages/access.test.tsx > each route sets the page title, and the phone menu closes after navigating 292ms
  ✓ src/pages/access.test.tsx > no text is smaller than 11 px 2ms
- ✓ src/pages/Chat.test.tsx > does not hang on Generating when the connection drops without a final event 130ms
- ✓ src/pages/Chat.test.tsx > puts a new conversation in the URL without interrupting its answer 92ms
- ✓ src/pages/Chat.test.tsx > restores the conversation in the URL, and Back returns to the previous one 191ms
- ✓ src/pages/Chat.test.tsx > says so when the conversation in the URL cannot be opened 41ms
- ✓ src/pages/Chat.test.tsx > renames a conversation 103ms
- ✓ src/pages/Chat.test.tsx > deletes the open conversation and leaves it; a failure is shown and nothing disappears 123ms
- ✓ src/pages/Chat.test.tsx > loads older conversations on request 116ms
- ✓ src/pages/Chat.test.tsx > asks only the documents that were picked 205ms
- ✓ src/pages/Chat.test.tsx > offers the conversations in a drawer on small screens 123ms
-      Tests  50 passed (50)
+ ✓ src/pages/Chat.test.tsx > renames a conversation 198ms
+ ✓ src/pages/Chat.test.tsx > deletes the open conversation and leaves it; a failure is shown and nothing disappears 189ms
+ ✓ src/pages/Chat.test.tsx > loads older conversations on request 134ms
+ ✓ src/pages/Chat.test.tsx > asks only the documents that were picked 262ms
+ ✓ src/pages/Chat.test.tsx > offers the conversations in a drawer on small screens 168ms
+      Tests  59 passed (59)
 
 == Browser tests (Chrome and Firefox, 1366 and 390 px; the 360 px test runs in Chrome only) ==
-  ok  1 [chromium-1366] › e2e/app.spec.ts:6:3 › signing in › a wrong password is refused, the right one opens the page that was asked for (3.7s)
-  ok  2 [chromium-1366] › e2e/app.spec.ts:25:3 › uploading › every file gets its own result (5.0s)
-  ok  3 [chromium-1366] › e2e/app.spec.ts:36:1 › ask, follow up, open the source, refresh (6.4s)
-  ok  4 [chromium-1366] › e2e/app.spec.ts:60:1 › stop keeps the partial answer and offers a retry (4.0s)
-  ok  5 [chromium-1366] › e2e/app.spec.ts:72:1 › a new conversation started mid-reply stays empty (4.9s)
-  -   8 [chromium-1366] › e2e/app.spec.ts:127:1 › everything still fits at 360 px
-  ok  6 [chromium-1366] › e2e/app.spec.ts:88:1 › search can be limited to one document (3.9s)
-  ok  9 [chromium-390] › e2e/app.spec.ts:25:3 › uploading › every file gets its own result (1.9s)
-  ok 10 [chromium-390] › e2e/app.spec.ts:6:3 › signing in › a wrong password is refused, the right one opens the page that was asked for (2.2s)
-  ok 11 [chromium-390] › e2e/app.spec.ts:36:1 › ask, follow up, open the source, refresh (3.2s)
-  ok 12 [chromium-390] › e2e/app.spec.ts:60:1 › stop keeps the partial answer and offers a retry (4.1s)
-  ok  7 [chromium-1366] › e2e/app.spec.ts:102:1 › pages are accessible and nothing is clipped (11.4s)
-  ok 14 [chromium-390] › e2e/app.spec.ts:88:1 › search can be limited to one document (2.0s)
-  ok 13 [chromium-390] › e2e/app.spec.ts:72:1 › a new conversation started mid-reply stays empty (5.0s)
-  ok 15 [chromium-390] › e2e/app.spec.ts:127:1 › everything still fits at 360 px (4.2s)
-  ok 17 [firefox-1366] › e2e/app.spec.ts:6:3 › signing in › a wrong password is refused, the right one opens the page that was asked for (6.3s)
-  ok 16 [chromium-390] › e2e/app.spec.ts:102:1 › pages are accessible and nothing is clipped (11.5s)
-  ok 18 [firefox-1366] › e2e/app.spec.ts:25:3 › uploading › every file gets its own result (5.6s)
-  ok 19 [firefox-1366] › e2e/app.spec.ts:36:1 › ask, follow up, open the source, refresh (6.7s)
-  ok 20 [firefox-1366] › e2e/app.spec.ts:72:1 › a new conversation started mid-reply stays empty (6.3s)
-  ok 21 [firefox-1366] › e2e/app.spec.ts:60:1 › stop keeps the partial answer and offers a retry (7.0s)
-  -  24 [firefox-1366] › e2e/app.spec.ts:127:1 › everything still fits at 360 px
-  ok 22 [firefox-1366] › e2e/app.spec.ts:88:1 › search can be limited to one document (5.1s)
-  ok 25 [firefox-390] › e2e/app.spec.ts:25:3 › uploading › every file gets its own result (6.0s)
-  ok 26 [firefox-390] › e2e/app.spec.ts:6:3 › signing in › a wrong password is refused, the right one opens the page that was asked for (6.5s)
-  ok 28 [firefox-390] › e2e/app.spec.ts:60:1 › stop keeps the partial answer and offers a retry (4.7s)
-  ok 27 [firefox-390] › e2e/app.spec.ts:36:1 › ask, follow up, open the source, refresh (8.8s)
-  ok 23 [firefox-1366] › e2e/app.spec.ts:102:1 › pages are accessible and nothing is clipped (24.3s)
-  ok 30 [firefox-390] › e2e/app.spec.ts:88:1 › search can be limited to one document (5.6s)
-  -  32 [firefox-390] › e2e/app.spec.ts:127:1 › everything still fits at 360 px
-  ok 29 [firefox-390] › e2e/app.spec.ts:72:1 › a new conversation started mid-reply stays empty (10.2s)
-  ok 31 [firefox-390] › e2e/app.spec.ts:102:1 › pages are accessible and nothing is clipped (19.7s)
+  ok  1 [chromium-1366] › e2e/app.spec.ts:6:3 › signing in › a wrong password is refused, the right one opens the page that was asked for (4.2s)
+  ok  2 [chromium-1366] › e2e/app.spec.ts:25:3 › uploading › every file gets its own result (5.4s)
+  ok  3 [chromium-1366] › e2e/app.spec.ts:36:1 › ask, follow up, open the source, refresh (6.1s)
+  ok  4 [chromium-1366] › e2e/app.spec.ts:65:1 › stop keeps the partial answer and offers a retry (2.7s)
+  ok  6 [chromium-1366] › e2e/app.spec.ts:93:1 › search can be limited to one document (3.2s)
+  ok  5 [chromium-1366] › e2e/app.spec.ts:77:1 › a new conversation started mid-reply stays empty (3.9s)
+  ok  8 [chromium-1366] › e2e/app.spec.ts:132:1 › inspect a query, compare the stages, then delete the document (4.1s)
+  -  10 [chromium-1366] › e2e/app.spec.ts:174:1 › everything still fits at 360 px
+  ok  9 [chromium-1366] › e2e/app.spec.ts:153:1 › the overview fills with real activity, and the sidebar stays collapsed (7.0s)
+  ok 11 [chromium-390] › e2e/app.spec.ts:6:3 › signing in › a wrong password is refused, the right one opens the page that was asked for (2.6s)
+  ok 12 [chromium-390] › e2e/app.spec.ts:25:3 › uploading › every file gets its own result (3.0s)
+  ok  7 [chromium-1366] › e2e/app.spec.ts:107:1 › pages are accessible and nothing is clipped (17.0s)
+  ok 13 [chromium-390] › e2e/app.spec.ts:36:1 › ask, follow up, open the source, refresh (5.8s)
+  ok 14 [chromium-390] › e2e/app.spec.ts:65:1 › stop keeps the partial answer and offers a retry (3.6s)
+  ok 15 [chromium-390] › e2e/app.spec.ts:93:1 › search can be limited to one document (5.3s)
+  ok 17 [chromium-390] › e2e/app.spec.ts:77:1 › a new conversation started mid-reply stays empty (6.7s)
+  ok 18 [chromium-390] › e2e/app.spec.ts:132:1 › inspect a query, compare the stages, then delete the document (3.9s)
+  ok 20 [chromium-390] › e2e/app.spec.ts:174:1 › everything still fits at 360 px (3.2s)
+  ok 16 [chromium-390] › e2e/app.spec.ts:107:1 › pages are accessible and nothing is clipped (12.8s)
+  ok 19 [chromium-390] › e2e/app.spec.ts:153:1 › the overview fills with real activity, and the sidebar stays collapsed (5.7s)
+  ok 21 [firefox-1366] › e2e/app.spec.ts:6:3 › signing in › a wrong password is refused, the right one opens the page that was asked for (6.8s)
+  ok 22 [firefox-1366] › e2e/app.spec.ts:25:3 › uploading › every file gets its own result (6.0s)
+  ok 23 [firefox-1366] › e2e/app.spec.ts:36:1 › ask, follow up, open the source, refresh (10.4s)
+  ok 25 [firefox-1366] › e2e/app.spec.ts:77:1 › a new conversation started mid-reply stays empty (7.2s)
+  ok 24 [firefox-1366] › e2e/app.spec.ts:65:1 › stop keeps the partial answer and offers a retry (8.3s)
+  ok 26 [firefox-1366] › e2e/app.spec.ts:93:1 › search can be limited to one document (5.6s)
+  ok 28 [firefox-1366] › e2e/app.spec.ts:132:1 › inspect a query, compare the stages, then delete the document (5.9s)
+  -  30 [firefox-1366] › e2e/app.spec.ts:174:1 › everything still fits at 360 px
+  ok 29 [firefox-1366] › e2e/app.spec.ts:153:1 › the overview fills with real activity, and the sidebar stays collapsed (9.5s)
+  ok 31 [firefox-390] › e2e/app.spec.ts:6:3 › signing in › a wrong password is refused, the right one opens the page that was asked for (7.3s)
+  ok 32 [firefox-390] › e2e/app.spec.ts:25:3 › uploading › every file gets its own result (6.2s)
+  ok 27 [firefox-1366] › e2e/app.spec.ts:107:1 › pages are accessible and nothing is clipped (29.3s)
+  ok 33 [firefox-390] › e2e/app.spec.ts:36:1 › ask, follow up, open the source, refresh (11.8s)
+  ok 34 [firefox-390] › e2e/app.spec.ts:65:1 › stop keeps the partial answer and offers a retry (6.7s)
+  ok 35 [firefox-390] › e2e/app.spec.ts:93:1 › search can be limited to one document (8.5s)
+  ok 37 [firefox-390] › e2e/app.spec.ts:77:1 › a new conversation started mid-reply stays empty (9.9s)
+  ok 38 [firefox-390] › e2e/app.spec.ts:132:1 › inspect a query, compare the stages, then delete the document (8.2s)
+  -  40 [firefox-390] › e2e/app.spec.ts:174:1 › everything still fits at 360 px
+  ok 39 [firefox-390] › e2e/app.spec.ts:153:1 › the overview fills with real activity, and the sidebar stays collapsed (10.4s)
+  ok 36 [firefox-390] › e2e/app.spec.ts:107:1 › pages are accessible and nothing is clipped (26.9s)
   3 skipped
-  29 passed (1.6m)
+  37 passed (2.0m)

@@ -31,16 +31,38 @@ export class ApiError extends Error {
   constructor(message: string, public status: number, public details?: unknown) { super(message); }
 }
 
+/** The API's error format is {error: {message, details}}; anything else (a proxy's HTML page, say) falls back to the status text. */
+function toError(status: number, statusText: string, body: string) {
+  let msg = statusText, details;
+  try { const b = JSON.parse(body); msg = b.error?.message ?? msg; details = b.error?.details; } catch { /* non-JSON */ }
+  return new ApiError(msg || `Request failed (${status})`, status, details);
+}
+
 async function req<T>(path: string, init?: RequestInit): Promise<T> {
   const sent = tokenStore.get();
-  const res = await fetch(BASE + path, { ...init, headers: { ...(init?.body instanceof FormData ? {} : { "Content-Type": "application/json" }), ...authHeaders(), ...init?.headers } });
+  const res = await fetch(BASE + path, { ...init, headers: { "Content-Type": "application/json", ...authHeaders(), ...init?.headers } });
   if (res.status === 401) onUnauthorized(path, sent);
-  if (!res.ok) {
-    let msg = res.statusText, details;
-    try { const b = await res.json(); msg = b.error?.message ?? msg; details = b.error?.details; } catch { /* non-JSON */ }
-    throw new ApiError(msg, res.status, details);
-  }
+  if (!res.ok) throw toError(res.status, res.statusText, await res.text());
   return res.status === 204 ? (undefined as T) : res.json();
+}
+
+/** XMLHttpRequest, because fetch can't report how much of a file has been sent. */
+function uploadFile(file: File, onProgress?: (fraction: number) => void) {
+  const path = "/api/documents/upload", sent = tokenStore.get();
+  return new Promise<{ document: DocumentOut }>((resolve, reject) => {
+    const x = new XMLHttpRequest();
+    x.open("POST", BASE + path);
+    for (const [k, v] of Object.entries(authHeaders())) x.setRequestHeader(k, v);
+    x.upload.onprogress = (e) => { if (e.lengthComputable) onProgress?.(e.loaded / e.total); };
+    x.onload = () => {
+      if (x.status === 401) onUnauthorized(path, sent);
+      if (x.status >= 200 && x.status < 300) resolve(JSON.parse(x.responseText)); else reject(toError(x.status, x.statusText, x.responseText));
+    };
+    x.onerror = () => reject(new ApiError("The connection failed. Check your network and try again.", 0));
+    const fd = new FormData();
+    fd.append("file", file);
+    x.send(fd);
+  });
 }
 
 const post = (body: unknown) => ({ method: "POST", body: JSON.stringify(body) });
@@ -64,7 +86,7 @@ export const api = {
   documents: (limit = 100) => req<Page<DocumentOut>>(`/api/documents?limit=${limit}`),
   limits: () => req<UploadLimits>("/api/documents/limits"),
   document: (id: string) => req<DocumentDetail>(`/api/documents/${id}`),
-  upload: (file: File) => { const fd = new FormData(); fd.append("file", file); return req<{ document: DocumentOut }>("/api/documents/upload", { method: "POST", body: fd }); },
+  upload: uploadFile,
   deleteDocument: (id: string) => req<void>(`/api/documents/${id}`, { method: "DELETE" }),
   reindex: (id: string) => req<DocumentOut>(`/api/documents/${id}/reindex`, { method: "POST" }),
   inspect: (query: string, mode: Mode, extra: Record<string, unknown> = {}) =>

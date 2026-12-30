@@ -27,7 +27,7 @@ export async function signUp(page: Page) {
   await page.getByLabel("Email").fill(email);
   await page.getByLabel(/^Password/).fill(PASSWORD);
   await page.getByRole("button", { name: "Create account" }).click();
-  await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Research overview" })).toBeVisible();
   return email;
 }
 
@@ -39,19 +39,21 @@ export async function open(page: Page, name: string) {
 
 export async function upload(page: Page, files: string[] = [RUNBOOK]) {
   await open(page, "Documents");
-  await expect(page.getByText(/up to 1 MB/)).toBeVisible();
+  await expect(page.getByText(/up to 1 MB/).first()).toBeVisible();
   await page.locator("input[type=file]").setInputFiles(files);
-  await expect(page.getByText("Indexed", { exact: true }).first()).toBeVisible();
+  await expect(page.locator("tbody").getByText("Indexed").first()).toBeVisible();
 }
 
 export async function ask(page: Page, question: string, wait = true) {
   await page.getByRole("textbox", { name: "Question" }).fill(question);
-  await page.getByRole("button", { name: "Send" }).click();
-  if (wait) await expect(page.getByRole("button", { name: "Send" })).toBeVisible();
+  await page.getByRole("button", { name: "Send", exact: true }).click();
+  if (wait) await expect(page.getByRole("button", { name: "Send", exact: true })).toBeVisible();
 }
 
 /** Nothing sticks out of the page sideways, and every visible control is inside the window or a scrolling area. */
 export async function expectNothingClipped(page: Page) {
+  // a drawer that is still sliding in is not clipped
+  await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running" || a.effect?.getComputedTiming().iterations === Infinity));
   const clipped = await page.evaluate(() => {
     const width = document.documentElement.clientWidth;
     const scrolls = (el: Element | null): boolean => !!el && el !== document.body && (/(auto|scroll)/.test(getComputedStyle(el).overflowX) && el.scrollWidth > el.clientWidth || scrolls(el.parentElement));

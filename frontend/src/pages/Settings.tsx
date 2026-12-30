@@ -3,7 +3,8 @@ import { CheckCircle2, Loader2, LogOut } from "lucide-react";
 import { api } from "@/services/api";
 import { useAuth } from "@/lib/auth";
 import { useAuthConfig } from "@/hooks/useAuthConfig";
-import { PageHeader } from "@/components/Layout";
+import { PageBody, PageHeader } from "@/components/Layout";
+import { confirm as ask } from "@/components/ui/confirm";
 import { Button, Card, Input } from "@/components/ui/primitives";
 
 export default function Settings() {
@@ -32,41 +33,43 @@ export default function Settings() {
   }
 
   async function logoutEverywhere() {
-    if (!window.confirm("Sign out of FYND RAG on every device, including this one?")) return;
+    if (!await ask({ title: "Sign out everywhere?", body: "You are signed out of FYND RAG on every device, including this one.", action: "Sign out everywhere" })) return;
     try { await api.logoutAll(); } finally { logout(); }
   }
 
   return (
     <div>
       <PageHeader title="Account" description={user ? `Signed in as ${user.email}` : undefined} />
-      <div className="max-w-md space-y-6 p-6">
+      <PageBody>
+        <div className="max-w-lg space-y-6">
         <Card className="p-5">
-          <h2 className="text-sm font-medium">Change password</h2>
-          <p className="mt-1 text-xs text-muted-foreground">Changing your password signs you out on all other devices.</p>
+          <h2 className="text-section">Change password</h2>
+          <p className="mt-1 text-sm text-muted-foreground">Changing your password signs you out on all other devices.</p>
           <form onSubmit={submit} className="mt-4 space-y-3">
-            <label className="block space-y-1 text-xs">
+            <label className="block space-y-1 text-sm">
               <span className="text-muted-foreground">Current password</span>
               <Input type="password" required value={current} onChange={(e) => setCurrent(e.target.value)} autoComplete="current-password" />
             </label>
-            <label className="block space-y-1 text-xs">
+            <label className="block space-y-1 text-sm">
               <span className="text-muted-foreground">New password (at least {minLength} characters)</span>
               <Input type="password" required minLength={minLength} value={next} onChange={(e) => setNext(e.target.value)} autoComplete="new-password" />
             </label>
-            <label className="block space-y-1 text-xs">
+            <label className="block space-y-1 text-sm">
               <span className="text-muted-foreground">Confirm new password</span>
               <Input type="password" required value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="new-password" />
             </label>
-            {error && <p role="alert" className="text-xs text-red-300">{error}</p>}
-            {done && <p role="status" className="flex items-center gap-1.5 text-xs text-emerald-300"><CheckCircle2 className="size-3.5" />Password changed. Other sessions were signed out.</p>}
+            {error && <p role="alert" className="text-sm text-bad">{error}</p>}
+            {done && <p role="status" className="flex items-center gap-1.5 text-sm text-good"><CheckCircle2 className="size-3.5" />Password changed. Other sessions were signed out.</p>}
             <Button type="submit" disabled={busy}>{busy && <Loader2 className="animate-spin" />}Update password</Button>
           </form>
         </Card>
         <Card className="p-5">
-          <h2 className="text-sm font-medium">Sessions</h2>
-          <p className="mt-1 text-xs text-muted-foreground">Lost a device or used a shared computer? Sign out everywhere at once.</p>
+          <h2 className="text-section">Sessions</h2>
+          <p className="mt-1 text-sm text-muted-foreground">Lost a device or used a shared computer? Sign out everywhere at once.</p>
           <Button variant="danger" className="mt-4" onClick={logoutEverywhere}><LogOut />Sign out everywhere</Button>
         </Card>
-      </div>
+        </div>
+      </PageBody>
     </div>
   );
 }

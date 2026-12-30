@@ -26,3 +26,7 @@ export const STRATEGY_COLOR: Record<string, string> = {
   hybrid: "var(--series-3)",
   hybrid_rerank: "var(--series-4)",
 };
+
+export const plural = (n: number, word: string) => `${n.toLocaleString()} ${word}${n === 1 ? "" : "s"}`;
+
+export const fmtDate = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });

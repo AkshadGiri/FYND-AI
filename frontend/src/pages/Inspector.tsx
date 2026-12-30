@@ -1,17 +1,18 @@
 import { useState } from "react";
-import { Search } from "lucide-react";
+import { Loader2, Search } from "lucide-react";
 import { api } from "@/services/api";
-import { PageHeader } from "@/components/Layout";
-import { Button, Card, Input, Select } from "@/components/ui/primitives";
+import { PageBody, PageHeader } from "@/components/Layout";
+import { Button, Card, ErrorNote, Input, Select } from "@/components/ui/primitives";
+import { Explain } from "@/components/ui/tooltip";
 import { InspectorPanel } from "@/features/inspector/InspectorPanel";
 import { STRATEGY_LABEL } from "@/lib/utils";
 import type { Mode, RetrievalTrace } from "@/types/api";
 
 const NUMBERS = {
-  vector_top_k: { label: "Vector results", min: 1, max: 100 },
-  bm25_top_k: { label: "BM25 results", min: 1, max: 100 },
-  rrf_k: { label: "RRF k", min: 0, max: 1000 },
-  final_top_k: { label: "Final results", min: 1, max: 20 },
+  vector_top_k: { label: "Vector results", help: "How many passages the search by meaning returns.", min: 1, max: 100 },
+  bm25_top_k: { label: "BM25 results", help: "How many passages the keyword search returns.", min: 1, max: 100 },
+  rrf_k: { label: "RRF k", help: "Dampens the top ranks when the lists are combined. A larger k makes the difference between rank 1 and rank 5 smaller. 60 is the usual value.", min: 0, max: 1000 },
+  final_top_k: { label: "Final results", help: "How many passages are passed on as evidence.", min: 1, max: 20 },
 };
 type Param = keyof typeof NUMBERS;
 const PARAMS = Object.keys(NUMBERS) as Param[];
@@ -42,39 +43,38 @@ export default function Inspector() {
 
   return (
     <div>
-      <PageHeader title="Retrieval Inspector" description="Run retrieval without generation and see vector, BM25, RRF and cross-encoder stages side by side." />
-      <div className="space-y-4 p-6">
-        <Card className="p-4">
-          <form onSubmit={run} noValidate className="flex flex-wrap items-start gap-3">
-            <Field id="query" label="Query" error={invalid.query} className="min-w-[14rem] flex-1">
-              {(a) => <Input {...a} value={q} onChange={(e) => setQ(e.target.value)} placeholder="e.g. GW_FAILOVER_SECONDARY" />}
+      <PageHeader title="Retrieval Inspector" description="Follow a query through every retrieval stage and see why each passage was chosen or left out. No answer is written." />
+      <PageBody>
+        <Card className="p-4 sm:p-5">
+          <form onSubmit={run} noValidate className="flex flex-wrap items-start gap-x-3 gap-y-4">
+            <Field id="query" label="Query" error={invalid.query} className="w-full">
+              {(a) => <div className="flex gap-2"><Input {...a} className="h-11 text-base md:text-base" value={q} onChange={(e) => setQ(e.target.value)} placeholder="A question, or an exact term such as an error code" /><Button type="submit" className="h-11 px-5" disabled={busy}>{busy ? <Loader2 className="animate-spin" /> : <Search />}{busy ? "Running…" : "Inspect"}</Button></div>}
             </Field>
-            <Field id="mode" label="Mode">
-              {(a) => <Select {...a} value={mode} onChange={(e) => setMode(e.target.value as Mode)} className="block">{Object.entries(STRATEGY_LABEL).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</Select>}
+            <Field id="mode" label="Mode" className="w-full sm:w-44">
+              {(a) => <Select {...a} value={mode} onChange={(e) => setMode(e.target.value as Mode)} className="block w-full">{Object.entries(STRATEGY_LABEL).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</Select>}
             </Field>
             {PARAMS.map((k) => (
-              <Field key={k} id={k} label={NUMBERS[k].label} error={invalid[k]} className="w-28">
+              <Field key={k} id={k} label={NUMBERS[k].label} help={NUMBERS[k].help} error={invalid[k]} className="w-[calc(50%-0.375rem)] sm:w-36">
                 {(a) => <Input {...a} type="number" inputMode="numeric" min={NUMBERS[k].min} max={NUMBERS[k].max} value={p[k]} onChange={(e) => setP({ ...p, [k]: e.target.value })} />}
               </Field>
             ))}
-            <Button type="submit" className="mt-5" disabled={busy}><Search />{busy ? "Running…" : "Inspect"}</Button>
           </form>
-          {err && <p role="alert" className="mt-2 text-sm text-red-300">{err}</p>}
+          {err && <ErrorNote className="mt-4">Couldn't run the query: {err}</ErrorNote>}
         </Card>
-        <Card className="p-4"><InspectorPanel trace={trace} /></Card>
-      </div>
+        <Card className="p-4 sm:p-6"><InspectorPanel trace={trace} /></Card>
+      </PageBody>
     </div>
   );
 }
 
 interface FieldProps { id: string; "aria-invalid"?: true; "aria-describedby"?: string }
-function Field({ id, label, error, className, children }: { id: string; label: string; error?: string; className?: string; children: (a: FieldProps) => React.ReactNode }) {
+function Field({ id, label, help, error, className, children }: { id: string; label: string; help?: string; error?: string; className?: string; children: (a: FieldProps) => React.ReactNode }) {
   const full = `inspect-${id}`;
   return (
     <div className={className}>
-      <label htmlFor={full} className="mb-1 block text-xs text-muted-foreground">{label}</label>
+      <div className="mb-1.5 flex h-5 items-center gap-1 text-meta text-muted-foreground"><label htmlFor={full}>{label}</label>{help && <Explain term={label}>{help}</Explain>}</div>
       {children({ id: full, ...(error ? { "aria-invalid": true, "aria-describedby": `${full}-error` } : {}) })}
-      {error && <p id={`${full}-error`} className="mt-1 text-xs text-red-300">{error}</p>}
+      {error && <p id={`${full}-error`} className="mt-1 text-xs text-bad">{error}</p>}
     </div>
   );
 }

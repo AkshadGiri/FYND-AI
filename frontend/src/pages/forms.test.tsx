@@ -25,11 +25,33 @@ it("password change uses the server's password minimum", async () => {
   expect(await screen.findByLabelText(/at least 14 characters/)).toHaveAttribute("minLength", "14");
 });
 
-it("has no dangling separator after Precision@5 before the first evaluation", async () => {
-  vi.spyOn(api, "stats").mockResolvedValue({ documents: 0, chunks: 0, questions: 0, conversations: 0, avg_retrieval_latency_ms: null, avg_generation_latency_ms: null,
-    validation_statuses: {}, stage_latency_ms: {}, latest_evaluation: null, config: {}, llm_configured: false, is_admin: true } as Stats);
+const stats: Stats = { documents: 0, chunks: 0, questions: 0, conversations: 0, avg_retrieval_latency_ms: null, avg_generation_latency_ms: null,
+  validation_statuses: {}, stage_latency_ms: {}, latest_evaluation: null, config: {}, llm_configured: false, is_admin: false };
+const page = <T,>(items: T[]) => ({ items, total: items.length, limit: 100, offset: 0 });
+function overview(s: Partial<Stats>) {
+  vi.spyOn(api, "stats").mockResolvedValue({ ...stats, ...s });
+  vi.spyOn(api, "documents").mockResolvedValue(page([]));
+  vi.spyOn(api, "history").mockResolvedValue(page([{ id: "c", title: "t", created_at: new Date().toISOString(), messages: [] }]));
+  vi.spyOn(api, "limits").mockRejectedValue(new Error("x"));
   render(<MemoryRouter><Dashboard /></MemoryRouter>);
-  expect((await screen.findByText(/^Precision@5/)).textContent).toBe("Precision@5");
+}
+
+it("an empty workspace gets onboarding instead of zeros and dashes", async () => {
+  overview({});
+  expect(await screen.findByRole("heading", { name: "Your research workspace starts here." })).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Upload your first document" })).toHaveAttribute("href", "/documents");
+  expect(screen.queryByText("Total documents")).not.toBeInTheDocument();
+  expect(screen.queryByText("System performance")).not.toBeInTheDocument(); // administrators only
+});
+
+it("the overview shows measured values, and words where nothing was measured", async () => {
+  overview({ documents: 2, chunks: 9, questions: 3, conversations: 1, avg_retrieval_latency_ms: 42, validation_statuses: { verified: 2, insufficient_evidence: 1 }, is_admin: true });
+  expect(await screen.findByText("42 ms")).toBeInTheDocument();
+  expect(screen.getByText("Not measured yet")).toBeInTheDocument();
+  expect(screen.getByText("In 1 conversation")).toBeInTheDocument();
+  expect(screen.getByText(/3 answers so far/)).toBeInTheDocument();
+  expect(await screen.findAllByRole("button", { name: /conversations?, 0 documents/ })).toHaveLength(14); // one bar group per day
+  expect(screen.getByText("System performance")).toBeInTheDocument();
 });
 
 it("says that citations match their sources, not that the answer is verified", () => {
@@ -42,8 +64,8 @@ it("Inspector shows the rewritten query next to the original", () => {
     vector_results: [], bm25_results: [], fused_results: [], reranked_results: [], final_context: [], timings_ms: {} };
   const { rerender } = render(<InspectorPanel trace={trace} />);
   expect(screen.getByText("Is it retryable?")).toBeInTheDocument();
-  expect(screen.getByText(/Rewritten query/)).toBeInTheDocument();
+  expect(screen.getByText(/rewritten by the LLM/)).toBeInTheDocument();
   expect(screen.getByText("Is error PAY-4012 retryable?")).toBeInTheDocument();
   rerender(<InspectorPanel trace={{ ...trace, original_query: trace.query, rewrite: null }} />);
-  expect(screen.queryByText(/Rewritten query/)).not.toBeInTheDocument();
+  expect(screen.queryByText(/rewritten by the LLM/)).not.toBeInTheDocument();
 });

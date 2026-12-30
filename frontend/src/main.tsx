@@ -1,20 +1,22 @@
 import React, { lazy } from "react";
 import ReactDOM from "react-dom/client";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
-import "@fontsource-variable/inter/wght.css";
+import "@fontsource-variable/geist/wght.css";
 import "@fontsource-variable/jetbrains-mono/wght.css";
 import "./index.css";
 import { Layout } from "@/components/Layout";
 import Dashboard from "@/pages/Dashboard";
-import Documents from "@/pages/Documents";
-import Chat from "@/pages/Chat";
-import Inspector from "@/pages/Inspector";
 import Login from "@/pages/Login";
-import Settings from "@/pages/Settings";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
+import { ConfirmHost } from "@/components/ui/confirm";
+import { ToastHost } from "@/components/ui/toast";
 import { AuthProvider, RequireAuth } from "@/lib/auth";
 
-// Admin-only pages, one of them with the charts, are fetched when first opened.
+// Every page except the first is fetched when it is opened.
+const Documents = lazy(() => import("@/pages/Documents"));
+const Chat = lazy(() => import("@/pages/Chat"));
+const Inspector = lazy(() => import("@/pages/Inspector"));
+const Settings = lazy(() => import("@/pages/Settings"));
 const Evaluation = lazy(() => import("@/pages/Evaluation"));
 const Admin = lazy(() => import("@/pages/Admin"));
 const AdminUser = lazy(() => import("@/pages/AdminUser"));
@@ -42,6 +44,8 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
+        <ConfirmHost />
+        <ToastHost />
       </AuthProvider>
     </BrowserRouter>
     </ErrorBoundary>

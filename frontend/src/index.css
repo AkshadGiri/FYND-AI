@@ -2,27 +2,57 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Design tokens, as RGB channels so that Tailwind can add opacity. Contrast is WCAG AA on every surface. */
 :root {
-  --background: 240 8% 7%;
-  --card: 240 7% 10%;
-  --muted: 240 6% 14%;
-  --muted-foreground: 240 5% 62%;
-  --foreground: 240 10% 94%;
-  --border: 240 6% 18%;
-  --primary: 247 96% 78%; /* text, icons and tints: at least 5:1 on every surface */
-  --primary-solid: 247 85% 65%; /* fills behind white text: 4.8:1 */
-  --primary-foreground: 0 0% 100%;
-  --accent: 247 60% 20%;
-  /* chart series — validated (dark, surface #16161a): see README "Design" */
+  color-scheme: dark;
+  --background: 9 11 18;
+  --sidebar: 13 16 25;
+  --card: 18 23 37;
+  --elevated: 23 29 45;
+  --muted: 30 37 56;
+  --foreground: 244 245 250;
+  --muted-foreground: 156 163 184;
+  --border: rgb(148 163 184 / 0.12);
+  --border-strong: rgb(148 163 184 / 0.24);
+  --brand: 139 124 255; /* marks, tints and focus */
+  --brand-alt: 91 140 255;
+  --primary: 165 148 255; /* accent text and icons */
+  --primary-foreground: 255 255 255;
+  --action-from: 110 92 235; /* button gradient: white text needs these deeper steps */
+  --action-to: 74 104 219;
+  --good: 53 201 149;
+  --warn: 242 183 102;
+  --bad: 244 119 119;
+  /* chart series, validated for colour-vision deficiency on --card: see README "Design" */
   --series-1: #338ced;
   --series-2: #e76624;
   --series-3: #00a888;
   --series-4: #d28e05;
 }
-html, body, #root { height: 100%; }
-body { @apply bg-background text-foreground antialiased; font-feature-settings: "cv11", "ss01"; }
-a:focus-visible, button:focus-visible, [tabindex]:focus-visible, input[type=checkbox]:focus-visible { outline: 2px solid hsl(var(--primary)); outline-offset: 2px; }
-::selection { background: hsl(var(--primary) / 0.35); }
-.scrollbar-thin::-webkit-scrollbar { width: 8px; height: 8px; }
-.scrollbar-thin::-webkit-scrollbar-thumb { background: hsl(var(--border)); border-radius: 8px; }
-mark.cite { @apply bg-transparent text-primary font-medium; }
+
+@layer base {
+  html, body, #root { height: 100%; }
+  body { @apply bg-background font-sans text-foreground antialiased; }
+  a:focus-visible, button:focus-visible, summary:focus-visible, [tabindex]:focus-visible, input[type="checkbox"]:focus-visible { outline: 2px solid rgb(var(--brand)); outline-offset: 2px; }
+  ::selection { background: rgb(var(--brand) / 0.35); }
+}
+
+@layer components {
+  .field { @apply rounded-md border border-border-strong bg-background transition-colors placeholder:text-muted-foreground hover:border-muted-foreground/50 focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/30; }
+  .field[aria-invalid] { @apply border-bad; }
+  .scrollbar-thin { scrollbar-width: thin; scrollbar-color: rgb(var(--muted)) transparent; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { animation-duration: 1ms !important; animation-delay: 0ms !important; transition-duration: 1ms !important; scroll-behavior: auto !important; }
+}
+
+@layer components {
+  /* A citation, wherever it appears */
+  .cite-chip { @apply inline-flex h-5 shrink-0 items-center justify-center rounded-sm bg-brand/15 px-1 text-xs font-semibold tabular-nums text-primary transition-colors; }
+  /* A passage between brackets: the sign for "this is the source's own text" */
+  .bracketed { @apply relative bg-brand/5; }
+  .bracketed::before, .bracketed::after { content: ""; position: absolute; top: 0; bottom: 0; width: 10px; border: 2px solid rgb(var(--brand)); }
+  .bracketed::before { left: 0; border-right: 0; border-radius: 3px 0 0 3px; }
+  .bracketed::after { right: 0; border-left: 0; border-radius: 0 3px 3px 0; }
+}

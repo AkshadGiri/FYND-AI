@@ -1,6 +1,7 @@
 import { memo, useMemo } from "react";
 import ReactMarkdown, { type Components, type Options } from "react-markdown";
 import remarkGfm from "remark-gfm";
+import { Tooltip } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import type { Citation } from "@/types/api";
 
@@ -61,10 +62,11 @@ export const Markdown = memo(function Markdown({ text, cites, onCite, className 
       const n = String(node?.properties.n);
       const c = cites.get(Number(n));
       return c ? (
-        <button type="button" onClick={() => onCite?.(c)} title={`${c.document_name}${c.page_number ? ` — page ${c.page_number}` : ""}`}
-          className="mx-0.5 inline-flex h-[18px] min-w-[18px] -translate-y-px items-center justify-center rounded bg-primary/15 px-1 align-middle font-mono text-[11px] font-semibold text-primary hover:bg-primary/20">{n}</button>
+        <Tooltip content={<><span className="block font-medium">{c.document_name}, {c.page_number ? `page ${c.page_number}` : `chunk ${c.chunk_index + 1}`}</span><span className="mt-1 line-clamp-4 text-muted-foreground">{c.content}</span><span className="mt-1.5 block text-primary">Select to read it in full</span></>}>
+          <button type="button" data-cite={n} onClick={() => onCite?.(c)} className="cite-chip mx-0.5 min-w-6 -translate-y-px align-middle before:mr-px before:content-['['] after:ml-px after:content-[']'] hover:bg-brand/30">{n}</button>
+        </Tooltip>
       ) : (
-        <span title="Invalid citation: not in retrieved context" className="mx-0.5 rounded bg-red-500/20 px-1 font-mono text-[11px] text-red-300 line-through">{n}</span>
+        <span title="Invalid citation: not in retrieved context" className="mx-0.5 rounded bg-bad/20 px-1 text-xs text-bad line-through">{n}</span>
       );
     },
   }), [cites, onCite]);
