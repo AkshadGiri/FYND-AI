@@ -2,6 +2,7 @@
 
 **Find the Evidence. Trust the Answer.**
 
+[![CI](https://github.com/AkshadGiri/FYND-AI/actions/workflows/ci.yml/badge.svg)](https://github.com/AkshadGiri/FYND-AI/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-7c5cff.svg)](LICENSE)
 [![Live demo](https://img.shields.io/badge/demo-fynd--rag.vercel.app-7c5cff.svg)](https://fynd-rag.vercel.app)
 
@@ -31,6 +32,8 @@ FYND RAG handles each one: hybrid retrieval plus reranking for (1), an independe
 - **Four retrieval modes:** `vector`, `bm25`, `hybrid` (RRF) and `hybrid_rerank` (RRF + cross-encoder). All parameters come from environment variables or per-request overrides.
 - **Follow-up questions:** "Is it retryable?" is resolved against the conversation before retrieval. With an LLM the question is rewritten to stand alone; without one, the key terms of the previous question are added. Earlier answers are never used as evidence, and the inspector shows the rewritten query.
 - **Conversations:** every conversation has its own URL that survives a refresh and the Back button. Conversations can be renamed and deleted.
+- **Search in chosen documents:** a question can be limited to one or more of your documents.
+- **Phones and accessibility:** below 768 px the navigation and the chat history become drawers and the document table becomes cards; nothing is cut off at 360 px. The main pages pass axe's automated WCAG 2.2 A and AA rules at 1366 and 390 px.
 - **Retrieval inspector:** shows the vector, BM25, RRF and cross-encoder results with their scores and original ranks, plus the exact context sent to the LLM.
 - **Strict inline citations:** the backend assigns citation numbers, and the LLM never invents source metadata. Answers render as Markdown with clickable citations; raw HTML is shown as text and remote images are not loaded.
 - **Citation validation:** a deterministic check for missing or invalid IDs, a lexical + semantic support score for each sentence, and an optional LLM entailment veto. A failed answer gets one regeneration with feedback. If it fails again, only verified paragraphs are kept and a warning is shown.
@@ -46,7 +49,11 @@ FYND RAG handles each one: hybrid retrieval plus reranking for (1), an independe
 | ![Citation drawer](docs/images/citation.png) **Citations open their source.** Click a number to read the exact passage it refers to. | ![Retrieval inspector](docs/images/inspector.png) **Retrieval inspector.** The original question, the rewritten one, and every retrieval stage. |
 | ![Evaluation page](docs/images/evaluation.png) **Evaluation.** All four strategies on the same dataset. Metrics that were not measured show "—". | ![Documents page](docs/images/documents.png) **Documents.** A result for every uploaded file, with the reason if it was not accepted. |
 
-The screenshots show this repository's code running the free-tier image locally on [data/sample_documents](data/sample_documents), without an LLM key (extractive mode).
+![Four phone screens: navigation menu, chat, conversation list and documents](docs/images/mobile.png)
+
+**On a phone (390 px).** Navigation menu, chat, conversations and documents.
+
+The screenshots show this repository's code running locally with the free-tier models (int8 ONNX) on [data/sample_documents](data/sample_documents), without an LLM key (extractive mode).
 
 ## Architecture
 
@@ -185,7 +192,7 @@ Every claim below can be checked against a file in this repository or a command 
 | Relevance is labelled by hand | [dataset.json](data/evaluation_dataset/dataset.json): 20 questions with the passages that answer them |
 | Follow-ups are resolved without treating earlier answers as evidence | [test_followups.py](backend/tests/test_followups.py) |
 | The answer-relevance numbers | [relevance-check.json](docs/proof/relevance-check.json) |
-| The tests pass | [test-results.txt](docs/proof/test-results.txt): 135 backend and 43 frontend tests, listed by name |
+| The tests pass | [test-results.txt](docs/proof/test-results.txt): 135 backend, 50 frontend and 29 browser tests, listed by name |
 | Users cannot see each other's data | [test_auth.py](backend/tests/test_auth.py) |
 | Rate limits cannot be bypassed with a forged `X-Forwarded-For`, and per-user limits hold under parallel requests | [test_security.py](backend/tests/test_security.py) |
 
@@ -248,10 +255,16 @@ cd frontend && npm install && npm run dev   # http://localhost:5173, proxies /ap
 
 ```bash
 cd backend && pytest        # 135 tests: ingestion, retrieval, RRF, reranking, citations, follow-ups, metrics, API, auth, isolation, limits
-cd frontend && npm test     # 43 tests: chat streaming and URLs, history, uploads, Markdown and citations, sessions, crash screen, CSP
+cd frontend && npm test     # 50 tests: chat streaming and URLs, history, uploads, Markdown and citations, sessions, labels, crash screen, CSP
+
+# Browser tests (Chrome and Firefox, 1366 and 390 px). They need the backend requirements and a build
+cd frontend && npx playwright install chromium firefox
+npm run build && npm run test:e2e
 ```
 
 The backend tests replace external dependencies with deterministic stand-ins: SQLite for PostgreSQL, embedded in-memory Qdrant (the real Qdrant query engine), a hashing embedder, a lexical reranker, a scripted LLM, and an `httpx.MockTransport` for the OpenAI-compatible client. Integration tests drive the full HTTP flow: upload → background ingestion → inspect → chat (blocking and SSE) → history → evaluation run → export → delete.
+
+The browser tests run the built site, with its production Content-Security-Policy, against the real API with stand-in models. They cover sign-in, upload, ask, stop, starting a new conversation mid-reply, refresh, document selection and accessibility. Any console error fails the test. [GitHub Actions](.github/workflows/ci.yml) runs the backend tests, type check, frontend tests, build and browser tests on every pull request and every push to `main`.
 
 ## Configuration
 
@@ -343,7 +356,7 @@ Uploads are checked by extension, MIME type and magic bytes (and the DOCX zip st
 
 ## Design
 
-The interface is dark-first, built from charcoal surfaces with a single violet accent. Chart series use a fixed colour per strategy (Vector, BM25, Hybrid, Hybrid + Rerank), so a strategy keeps its colour when others are filtered out. The palette was checked with a colour-vision-deficiency validator against the `#16161a` chart surface: all checks pass, and the worst adjacent pair still has a ΔE of 11 under protanopia. Metrics that were not measured show "—" with the reason, never a number.
+The interface is dark-first, built from charcoal surfaces with a single violet accent. Chart series use a fixed colour per strategy (Vector, BM25, Hybrid, Hybrid + Rerank), so a strategy keeps its colour when others are filtered out. The palette was checked with a colour-vision-deficiency validator against the `#16161a` chart surface: all checks pass, and the worst adjacent pair still has a ΔE of 11 under protanopia. Metrics that were not measured show "—" with the reason, never a number. Inter and JetBrains Mono are served from the site itself, so no request goes to a font service. The charts, Evaluation and Admin load only when they are opened.
 
 ## Limitations
 
@@ -358,6 +371,7 @@ The interface is dark-first, built from charcoal surfaces with a single violet a
 - **A failed-login throttle can lock someone out.** Whoever keeps guessing passwords for an address also blocks its owner from signing in for up to 15 minutes. Existing sessions keep working.
 - **No OCR.** Scanned PDFs are rejected with a clear message.
 - **Approximate token counts.** Chunk token counts use a word/punctuation regex, not the embedding model's tokenizer.
+- **Accessibility is checked automatically only.** axe finds a part of all problems; no screen-reader test was done. Safari was not tested.
 - **TruLens** is not integrated (RAGAS is the evaluation framework).
 - **Follow-ups without an LLM are simple.** Key terms come from the previous question only, chosen by word patterns such as "it" or "that". A follow-up that refers to something in an *answer* is not resolved. LLM rewriting is tested with a scripted model, not measured with a real one.
 

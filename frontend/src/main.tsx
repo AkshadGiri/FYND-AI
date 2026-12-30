@@ -1,19 +1,23 @@
-import React from "react";
+import React, { lazy } from "react";
 import ReactDOM from "react-dom/client";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import "@fontsource-variable/inter/wght.css";
+import "@fontsource-variable/jetbrains-mono/wght.css";
 import "./index.css";
 import { Layout } from "@/components/Layout";
 import Dashboard from "@/pages/Dashboard";
 import Documents from "@/pages/Documents";
 import Chat from "@/pages/Chat";
 import Inspector from "@/pages/Inspector";
-import Evaluation from "@/pages/Evaluation";
 import Login from "@/pages/Login";
 import Settings from "@/pages/Settings";
-import Admin from "@/pages/Admin";
-import AdminUser from "@/pages/AdminUser";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { AuthProvider, RequireAuth } from "@/lib/auth";
+
+// Admin-only pages, one of them with the charts, are fetched when first opened.
+const Evaluation = lazy(() => import("@/pages/Evaluation"));
+const Admin = lazy(() => import("@/pages/Admin"));
+const AdminUser = lazy(() => import("@/pages/AdminUser"));
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>

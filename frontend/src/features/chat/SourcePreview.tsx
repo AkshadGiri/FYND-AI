@@ -38,7 +38,7 @@ export function SourcePreview({ citation, onClose }: { citation: Citation | null
           {doc.chunks.map((ch) => (
             <div key={ch.id} id={`chunk-${ch.id}`}
               className={cn("rounded-md border p-3 text-xs leading-relaxed", ch.id === citation?.chunk_id ? "border-primary/60 bg-primary/10 text-foreground" : "border-border text-muted-foreground")}>
-              <div className="mb-1 font-mono text-[10px] text-muted-foreground">chunk {ch.chunk_index + 1}{ch.page_number ? ` · page ${ch.page_number}` : ""} · {ch.token_count} tokens</div>
+              <div className="mb-1 font-mono text-[11px] text-muted-foreground">chunk {ch.chunk_index + 1}{ch.page_number ? ` · page ${ch.page_number}` : ""} · {ch.token_count} tokens</div>
               <SourceText name={doc.filename} text={ch.content} />
             </div>
           ))}

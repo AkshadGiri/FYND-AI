@@ -17,7 +17,7 @@ function ScoredTable({ rows, scoreLabel, digits = 4 }: { rows: ScoredChunk[]; sc
         <div key={r.chunk_id} className="grid grid-cols-[2.5rem_1fr_6rem] gap-3 rounded-md border border-border p-3">
           <span className="font-mono text-sm text-muted-foreground">#{r.rank}</span>
           <div className="min-w-0 space-y-1"><Where c={r} /><Snippet text={r.content} /></div>
-          <div className="text-right"><div className="font-mono text-sm">{r.score.toFixed(digits)}</div><div className="text-[10px] text-muted-foreground">{scoreLabel}</div></div>
+          <div className="text-right"><div className="font-mono text-sm">{r.score.toFixed(digits)}</div><div className="text-[11px] text-muted-foreground">{scoreLabel}</div></div>
         </div>
       ))}
     </div>
@@ -57,10 +57,10 @@ export function InspectorPanel({ trace }: { trace: RetrievalTrace | null }) {
   return (
     <div className="space-y-4">
       <div className="rounded-md border border-border bg-background p-3">
-        <div className="text-[10px] uppercase tracking-wide text-muted-foreground">Original query</div>
+        <div className="text-[11px] uppercase tracking-wide text-muted-foreground">Original query</div>
         <div className="mt-1 text-sm">{trace.original_query ?? trace.query}</div>
         {trace.rewrite && <>
-          <div className="mt-3 text-[10px] uppercase tracking-wide text-muted-foreground">
+          <div className="mt-3 text-[11px] uppercase tracking-wide text-muted-foreground">
             Rewritten query · {trace.rewrite === "llm" ? "by the LLM, from the conversation" : "key terms added from the previous question"}
           </div>
           <div className="mt-1 text-sm">{trace.query}</div>

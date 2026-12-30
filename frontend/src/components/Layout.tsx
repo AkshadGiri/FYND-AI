@@ -1,6 +1,10 @@
+import { Suspense, useState } from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
-import { BarChart3, FileText, FlaskConical, LayoutDashboard, LogOut, MessagesSquare, ScanSearch, ShieldCheck, UserCog } from "lucide-react";
+import { BarChart3, FileText, FlaskConical, LayoutDashboard, LogOut, Menu, MessagesSquare, ScanSearch, ShieldCheck, UserCog } from "lucide-react";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
+import { Sheet } from "@/components/ui/sheet";
+import { PageSkeleton } from "@/components/ui/skeleton";
+import { usePageTitle } from "@/hooks/usePageTitle";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/lib/auth";
 
@@ -16,54 +20,67 @@ const NAV = [
 export function Logo() {
   return (
     <div className="flex items-center gap-2.5">
-      <div className="grid size-8 place-items-center rounded-lg bg-primary text-sm font-bold text-white"><BarChart3 className="size-4" /></div>
+      <div className="grid size-8 place-items-center rounded-lg bg-primary-solid text-sm font-bold text-white"><BarChart3 className="size-4" /></div>
       <div className="leading-tight">
         <div className="text-sm font-semibold tracking-wide">FYND RAG</div>
-        <div className="text-[10px] text-muted-foreground">Find the Evidence. Trust the Answer.</div>
+        <div className="text-[11px] text-muted-foreground">Find the Evidence. Trust the Answer.</div>
       </div>
     </div>
   );
 }
 
-export function Layout() {
+function Navigation({ onNavigate }: { onNavigate?: () => void }) {
   const { user, logout } = useAuth();
-  const { pathname } = useLocation();
   const isAdmin = user?.role === "admin";
   return (
-    <div className="flex h-full flex-col md:flex-row">
-      <aside className="relative flex shrink-0 flex-col gap-6 border-b border-border bg-card/40 p-4 md:w-60 md:border-b-0 md:border-r">
-        <Logo />
-        <nav className="flex gap-1 overflow-x-auto md:flex-col">
-          {NAV.filter((n) => !n.admin || isAdmin).map(({ to, label, icon: Icon }) => (
-            <NavLink key={to} to={to} end={to === "/"}
-              className={({ isActive }) => cn("flex items-center gap-2.5 whitespace-nowrap rounded-md px-3 py-2 text-sm transition-colors",
-                isActive ? "bg-primary/15 text-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground")}>
-              <Icon className="size-4" />{label}
+    <>
+      <nav aria-label="Main" className="flex flex-col gap-1">
+        {NAV.filter((n) => !n.admin || isAdmin).map(({ to, label, icon: Icon }) => (
+          <NavLink key={to} to={to} end={to === "/"} onClick={onNavigate}
+            className={({ isActive }) => cn("flex items-center gap-2.5 whitespace-nowrap rounded-md px-3 py-2.5 text-sm transition-colors md:py-2",
+              isActive ? "bg-primary/15 text-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground")}>
+            <Icon className="size-4" />{label}
+          </NavLink>
+        ))}
+      </nav>
+      {user && (
+        <div className="mt-auto border-t border-border pt-4">
+          <div className="truncate text-sm font-medium" title={user.email}>{user.name ?? user.email}</div>
+          <div className="truncate text-[11px] text-muted-foreground">{user.name ? user.email : isAdmin ? "Administrator" : "Member"}</div>
+          <div className="mt-2 flex items-center gap-4">
+            <NavLink to="/settings" onClick={onNavigate} className={({ isActive }) => cn("flex items-center gap-2 py-1.5 text-xs hover:text-foreground", isActive ? "text-foreground" : "text-muted-foreground")}>
+              <UserCog className="size-3.5" />Account
             </NavLink>
-          ))}
-        </nav>
-        {user && (
-          <div className="mt-auto hidden border-t border-border pt-4 md:block">
-            <div className="truncate text-sm font-medium" title={user.email}>{user.name ?? user.email}</div>
-            <div className="truncate text-[11px] text-muted-foreground">{user.name ? user.email : isAdmin ? "Administrator" : "Member"}</div>
-            <div className="mt-3 flex items-center gap-4">
-              <NavLink to="/settings" className={({ isActive }) => cn("flex items-center gap-2 text-xs hover:text-foreground", isActive ? "text-foreground" : "text-muted-foreground")}>
-                <UserCog className="size-3.5" />Account
-              </NavLink>
-              <button onClick={logout} className="flex items-center gap-2 text-xs text-muted-foreground hover:text-foreground">
-                <LogOut className="size-3.5" />Sign out
-              </button>
-            </div>
+            <button onClick={logout} className="flex items-center gap-2 py-1.5 text-xs text-muted-foreground hover:text-foreground">
+              <LogOut className="size-3.5" />Sign out
+            </button>
           </div>
-        )}
-        {user && (
-          <div className="absolute right-4 top-5 flex gap-3 text-muted-foreground md:hidden">
-            <NavLink to="/settings" aria-label="Account"><UserCog className="size-4" /></NavLink>
-            <button onClick={logout} aria-label="Sign out"><LogOut className="size-4" /></button>
-          </div>
-        )}
+        </div>
+      )}
+    </>
+  );
+}
+
+export function Layout() {
+  const { pathname } = useLocation();
+  const [menu, setMenu] = useState(false);
+  usePageTitle(NAV.find((n) => n.to !== "/" && pathname.startsWith(n.to))?.label ?? (pathname.startsWith("/settings") ? "Account" : "Dashboard"));
+  return (
+    <div className="flex h-full flex-col md:flex-row">
+      <header className="flex shrink-0 items-center justify-between border-b border-border bg-card/40 px-4 py-3 md:hidden">
+        <Logo />
+        <button aria-label="Open menu" onClick={() => setMenu(true)} className="grid size-10 place-items-center rounded-md hover:bg-muted"><Menu className="size-5" /></button>
+      </header>
+      <Sheet open={menu} onOpenChange={setMenu} side="left" title="Menu">
+        <div className="flex min-h-full flex-col gap-6"><Navigation onNavigate={() => setMenu(false)} /></div>
+      </Sheet>
+      <aside className="hidden w-60 shrink-0 flex-col gap-6 border-r border-border bg-card/40 p-4 md:flex">
+        <Logo />
+        <Navigation />
       </aside>
-      <main className="scrollbar-thin min-w-0 flex-1 overflow-y-auto"><ErrorBoundary resetKey={pathname}><Outlet /></ErrorBoundary></main>
+      <main className="scrollbar-thin min-h-0 min-w-0 flex-1 overflow-y-auto">
+        <ErrorBoundary resetKey={pathname}><Suspense fallback={<PageSkeleton />}><Outlet /></Suspense></ErrorBoundary>
+      </main>
     </div>
   );
 }

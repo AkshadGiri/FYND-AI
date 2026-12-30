@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Navigate, useLocation, useNavigate } from "react-router-dom";
 import { Loader2, ShieldAlert } from "lucide-react";
+import { usePageTitle } from "@/hooks/usePageTitle";
 import { useAuth } from "@/lib/auth";
 import { useAuthConfig } from "@/hooks/useAuthConfig";
 import { Logo } from "@/components/Layout";
@@ -11,6 +12,8 @@ export default function Login() {
   const navigate = useNavigate();
   const from = (useLocation().state as { from?: string } | null)?.from ?? "/";
   const [mode, setMode] = useState<"login" | "signup">("login");
+  const signingUp = mode === "signup";
+  usePageTitle(signingUp ? "Create account" : "Sign in");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
@@ -33,7 +36,6 @@ export default function Login() {
     } finally { setBusy(false); }
   }
 
-  const signingUp = mode === "signup";
   return (
     <div className="grid min-h-full place-items-center p-6">
       <div className="w-full max-w-sm space-y-6">

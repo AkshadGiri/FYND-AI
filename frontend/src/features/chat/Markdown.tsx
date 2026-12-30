@@ -41,10 +41,10 @@ const BASE: Components = {
   a: ({ children, href }) => <a href={href} target="_blank" rel="noopener noreferrer nofollow" className="text-primary underline underline-offset-2">{children}</a>,
   // Loading a remote image would tell its host who is reading, so only the description is shown.
   img: ({ alt }) => (alt ? <span className="text-muted-foreground">[image: {alt}]</span> : null),
-  pre: ({ children }) => <pre className="scrollbar-thin overflow-x-auto rounded-md border border-border bg-background p-3 font-mono text-[0.85em] [&_code]:bg-transparent [&_code]:p-0">{children}</pre>,
-  code: ({ children }) => <code className="rounded bg-muted px-1 py-0.5 font-mono text-[0.9em]">{children}</code>,
+  pre: ({ children }) => <pre className="scrollbar-thin overflow-x-auto rounded-md border border-border bg-background p-3 font-mono text-[max(11px,0.85em)] [&_code]:bg-transparent [&_code]:p-0">{children}</pre>,
+  code: ({ children }) => <code className="rounded bg-muted px-1 py-0.5 font-mono text-[max(11px,0.9em)]">{children}</code>,
   blockquote: ({ children }) => <blockquote className="border-l-2 border-border pl-3 text-muted-foreground">{children}</blockquote>,
-  table: ({ children }) => <div className="scrollbar-thin overflow-x-auto"><table className="w-full border-collapse text-[0.9em]">{children}</table></div>,
+  table: ({ children }) => <div className="scrollbar-thin overflow-x-auto"><table className="w-full border-collapse text-[max(11px,0.9em)]">{children}</table></div>,
   th: ({ children }) => <th className="border border-border bg-muted px-2 py-1 text-left font-medium">{children}</th>,
   td: ({ children }) => <td className="border border-border px-2 py-1 align-top">{children}</td>,
 };
@@ -62,7 +62,7 @@ export const Markdown = memo(function Markdown({ text, cites, onCite, className 
       const c = cites.get(Number(n));
       return c ? (
         <button type="button" onClick={() => onCite?.(c)} title={`${c.document_name}${c.page_number ? ` — page ${c.page_number}` : ""}`}
-          className="mx-0.5 inline-flex h-[18px] min-w-[18px] -translate-y-px items-center justify-center rounded bg-primary/15 px-1 align-middle font-mono text-[11px] font-semibold text-primary hover:bg-primary/30">{n}</button>
+          className="mx-0.5 inline-flex h-[18px] min-w-[18px] -translate-y-px items-center justify-center rounded bg-primary/15 px-1 align-middle font-mono text-[11px] font-semibold text-primary hover:bg-primary/20">{n}</button>
       ) : (
         <span title="Invalid citation: not in retrieved context" className="mx-0.5 rounded bg-red-500/20 px-1 font-mono text-[11px] text-red-300 line-through">{n}</span>
       );

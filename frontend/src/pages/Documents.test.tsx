@@ -26,7 +26,7 @@ it("lists one result per file, with the reason", async () => {
   await screen.findByText(/up to 1 MB/);
   await choose(container, file("ok.txt"), file("dup.txt"), file("bad.exe"), file("huge.pdf", 5 * 1048576));
   const rows = within(screen.getByRole("list", { name: "Upload results" })).getAllByRole("listitem").map((r) => r.textContent);
-  expect(rows[0]).toMatch(/ok\.txt.*Queued/);
+  expect(rows[0]).toMatch(/ok\.txt.*Uploaded/);
   expect(rows[1]).toMatch(/dup\.txt.*DuplicateIdentical content.*guide\.md/);
   expect(rows[2]).toMatch(/bad\.exe.*Rejected.*Unsupported/);
   expect(rows[3]).toMatch(/huge\.pdf.*Rejected.*1 MB/);
