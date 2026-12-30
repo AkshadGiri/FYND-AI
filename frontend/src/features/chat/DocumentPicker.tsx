@@ -26,16 +26,16 @@ export function DocumentPicker({ value, onChange }: { value: Scope; onChange: (s
 
   return (
     <>
-      <Button variant="outline" className="min-w-0 max-w-full px-3" aria-label={`Search in: ${label}`} onClick={show}><FileText /><span className="truncate">{label[0].toUpperCase() + label.slice(1)}</span></Button>
+      <Button variant="outline" className="min-w-0 shrink px-3" aria-label={`Search in: ${label}`} onClick={show}><FileText /><span className="truncate">{label[0].toUpperCase() + label.slice(1)}</span></Button>
       <Sheet open={open} onOpenChange={setOpen} title="Search in" subtitle="Pick the documents to ask about. With none picked, all are searched.">
-        {error ? <p role="alert" className="text-sm text-red-300">Couldn't load your documents: {error}</p>
+        {error ? <p role="alert" className="text-sm text-bad">Couldn't load your documents: {error}</p>
           : !docs ? <SkeletonRows label="Loading documents" />
           : !docs.length ? <Empty title="No indexed documents">Upload one on the Documents page first.</Empty>
           : (
             <div className="space-y-1">
               {docs.map((d) => (
-                <label key={d.id} className="flex cursor-pointer items-center gap-3 rounded px-2 py-2.5 text-sm hover:bg-muted">
-                  <input type="checkbox" className="size-4 shrink-0 accent-primary" checked={value.some((v) => v.id === d.id)}
+                <label key={d.id} className="flex cursor-pointer items-center gap-3 rounded-md px-3 py-2.5 text-sm transition-colors hover:bg-elevated">
+                  <input type="checkbox" className="size-4 shrink-0 accent-brand" checked={value.some((v) => v.id === d.id)}
                     onChange={(e) => onChange(e.target.checked ? [...value, { id: d.id, filename: d.filename }] : value.filter((v) => v.id !== d.id))} />
                   <span className="min-w-0 break-words">{d.filename}</span>
                 </label>

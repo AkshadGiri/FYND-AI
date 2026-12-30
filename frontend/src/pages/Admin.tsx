@@ -4,21 +4,14 @@ import { Search, UserCheck, UserX } from "lucide-react";
 import { api } from "@/services/api";
 import { useAsync } from "@/hooks/useAsync";
 import { useAuth } from "@/lib/auth";
-import { PageHeader } from "@/components/Layout";
-import { Badge, Button, Card, CardContent, CardHeader, CardTitle, Empty, Input } from "@/components/ui/primitives";
+import { PageBody, PageHeader } from "@/components/Layout";
+import { Badge, Button, Card, CardContent, CardHeader, CardTitle, Empty, Input, MetricCard, MetricStrip } from "@/components/ui/primitives";
 import { Skeleton, SkeletonRows } from "@/components/ui/skeleton";
+import { confirm } from "@/components/ui/confirm";
+import { toast } from "@/components/ui/toast";
 import { fmtMs } from "@/lib/utils";
 
 const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString() : "—");
-
-function Tile({ label, value }: { label: string; value: React.ReactNode }) {
-  return (
-    <Card className="p-4">
-      <div className="text-xs text-muted-foreground">{label}</div>
-      <div className="mt-2 font-mono text-xl font-semibold sm:text-2xl tabular-nums">{value}</div>
-    </Card>
-  );
-}
 
 export default function Admin() {
   const { user: me } = useAuth();
@@ -29,9 +22,9 @@ export default function Admin() {
   const [error, setError] = useState<string | null>(null);
 
   async function toggle(id: string, email: string, is_active: boolean) {
-    if (!is_active && !window.confirm(`Disable ${email}? They are signed out at once and can't sign in until you enable the account again.`)) return;
+    if (!is_active && !await confirm({ title: `Disable ${email}?`, body: "They are signed out at once and can't sign in until you enable the account again.", action: "Disable account" })) return;
     setBusy(id); setError(null);
-    try { await api.adminUpdateUser(id, { is_active }); await Promise.all([users.reload(), stats.reload()]); }
+    try { await api.adminUpdateUser(id, { is_active }); await Promise.all([users.reload(), stats.reload()]); toast(`${is_active ? "Enabled" : "Disabled"} ${email}`); }
     catch (e) { setError((e as Error).message); }
     finally { setBusy(null); }
   }
@@ -41,16 +34,16 @@ export default function Admin() {
   return (
     <div>
       <PageHeader title="Admin" description="Every account on this deployment, its activity, documents and chat history." />
-      <div className="space-y-6 p-6">
-        {(stats.error || error) && <Card role="alert" className="p-4 text-sm text-red-300">{stats.error ?? error}</Card>}
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-6">
-          <Tile label="Users" value={s ? `${s.active_users}/${s.users}` : waiting} />
-          <Tile label="Documents" value={s?.documents ?? waiting} />
-          <Tile label="Chunks" value={s?.chunks ?? waiting} />
-          <Tile label="Questions" value={s?.questions ?? waiting} />
-          <Tile label="Avg retrieval" value={s ? fmtMs(s?.avg_retrieval_latency_ms) : waiting} />
-          <Tile label="Avg generation" value={s ? fmtMs(s?.avg_generation_latency_ms) : waiting} />
-        </div>
+      <PageBody>
+        {(stats.error || error) && <Card role="alert" className="p-4 text-sm text-bad">{stats.error ?? error}</Card>}
+        <MetricStrip className="grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6">
+          <MetricCard label="Users" value={s ? `${s.active_users}/${s.users}` : waiting} />
+          <MetricCard label="Documents" value={s?.documents ?? waiting} />
+          <MetricCard label="Chunks" value={s?.chunks ?? waiting} />
+          <MetricCard label="Questions" value={s?.questions ?? waiting} />
+          <MetricCard label="Avg retrieval" value={s ? fmtMs(s?.avg_retrieval_latency_ms) : waiting} />
+          <MetricCard label="Avg generation" value={s ? fmtMs(s?.avg_generation_latency_ms) : waiting} />
+        </MetricStrip>
         {s && Object.keys(s.validation_statuses).length > 0 && (
           <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
             Answer validation:
@@ -79,7 +72,7 @@ export default function Admin() {
                 </thead>
                 <tbody>
                   {users.data.items.map((u) => (
-                    <tr key={u.id} className="border-b border-border/60 last:border-0">
+                    <tr key={u.id} className="border-b border-border last:border-0">
                       <td className="py-2.5">
                         <Link to={`/admin/users/${u.id}`} className="font-medium hover:text-primary hover:underline">{u.email}</Link>
                         {u.name && <div className="text-xs text-muted-foreground">{u.name}</div>}
@@ -107,11 +100,11 @@ export default function Admin() {
                   ))}
                 </tbody>
               </table>
-            ) : users.error ? <p role="alert" className="text-sm text-red-300">Couldn't load the users: {users.error}</p>
+            ) : users.error ? <p role="alert" className="text-sm text-bad">Couldn't load the users: {users.error}</p>
               : !users.data ? <SkeletonRows label="Loading users" /> : <Empty title="No users match" />}
           </CardContent>
         </Card>
-      </div>
+      </PageBody>
     </div>
   );
 }

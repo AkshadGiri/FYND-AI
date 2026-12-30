@@ -48,9 +48,14 @@ test("ask, follow up, open the source, refresh", async ({ page }) => {
   await expect(page.getByText("Is error PAY-4012 retryable?")).toBeVisible();
   await page.keyboard.press("Escape");
 
-  await page.locator("button[title^=payments_incident]").first().click();
-  await expect(page.getByRole("dialog").getByText("Document context")).toBeVisible();
+  // beside the answer on wide screens, over it on phones
+  await page.locator("button[data-cite]").first().click();
+  const evidence = page.getByRole(isPhone(page) ? "dialog" : "complementary", { name: isPhone(page) ? /payments_incident/ : "Evidence" });
+  await expect(evidence.getByRole("blockquote")).toContainText("PAY-4012");
+  await expect(evidence.getByText("Document context")).toBeVisible();
+  await expectNothingClipped(page);
   await page.keyboard.press("Escape");
+  await expect(evidence).toBeHidden();
 
   await page.reload();
   await expect(page.getByText("Is it retryable?")).toBeVisible();
@@ -66,7 +71,7 @@ test("stop keeps the partial answer and offers a retry", async ({ page }) => {
   await page.getByRole("button", { name: "Stop" }).click();
   await expect(page.getByText("Stopped", { exact: true })).toBeVisible();
   await expect(page.getByText(/citations were not validated/)).toBeVisible();
-  await expect(page.getByRole("button", { name: "Retry" })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Retry", exact: true })).toBeEnabled();
 });
 
 test("a new conversation started mid-reply stays empty", async ({ page }) => {
@@ -78,7 +83,7 @@ test("a new conversation started mid-reply stays empty", async ({ page }) => {
   if (page.viewportSize()!.width < 1024) await page.getByRole("button", { name: "Conversations" }).click();
   await page.getByRole("button", { name: "New conversation" }).click();
   await expect(page).toHaveURL("/chat");
-  await expect(page.getByRole("heading", { name: "Ask your documents" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Discover what your documents know." })).toBeVisible();
   await page.waitForTimeout(500); // late words from the old answer would arrive now
   await expect(page.getByText(/card issuer/)).toHaveCount(0);
   await ask(page, "What does error PAY-4012 mean?");
@@ -88,7 +93,7 @@ test("a new conversation started mid-reply stays empty", async ({ page }) => {
 test("search can be limited to one document", async ({ page }) => {
   await signUp(page);
   await upload(page, [RUNBOOK, "../data/sample_documents/http_caching_handbook.md"]);
-  await expect(page.getByText("Indexed", { exact: true })).toHaveCount(2);
+  await expect(page.locator("tbody").getByText("Indexed")).toHaveCount(2);
   await open(page, "Research Chat");
   await page.getByRole("button", { name: /^Search in/ }).click();
   await page.getByRole("checkbox", { name: "http_caching_handbook.md" }).check();
@@ -111,17 +116,59 @@ test("pages are accessible and nothing is clipped", async ({ page }) => {
   await page.getByLabel("Email").fill("admin@fynd.test");
   await page.getByLabel("Password").fill("admin-password-123");
   await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible();
-  for (const [path, title] of [["/", "Dashboard"], ["/inspector", "Retrieval Inspector"], ["/documents", "Documents"], ["/settings", "Account"], ["/evaluation", "Evaluation"], ["/admin", "Admin"]]) {
+  await expect(page.getByRole("heading", { name: "Research overview" })).toBeVisible();
+  for (const [path, title, tab = title] of [["/", "Research overview", "Overview"], ["/inspector", "Retrieval Inspector"], ["/documents", "Documents"], ["/settings", "Account"], ["/evaluation", "Evaluation"], ["/admin", "Admin"]]) {
     await page.goto(path);
     await expect(page.getByRole("heading", { name: title, exact: true })).toBeVisible();
-    await expect(page).toHaveTitle(`${title} · FYND RAG`);
+    await expect(page).toHaveTitle(`${tab} · FYND RAG`);
     await page.waitForLoadState("networkidle");
     await check(path);
   }
   await page.goto("/chat");
   await page.waitForLoadState("networkidle");
   await check("/chat");
+});
+
+test("inspect a query, compare the stages, then delete the document", async ({ page }) => {
+  await signUp(page);
+  await upload(page);
+  await open(page, "Retrieval Inspector");
+  await page.getByLabel("Query").fill("PAY-4012");
+  await page.getByRole("button", { name: "Inspect", exact: true }).click();
+  const row = page.getByRole("region", { name: /Rank of each passage/ }).getByRole("row", { name: /payments_incident_runbook/ });
+  await expect(row.getByText("#1")).toHaveCount(4); // the only document leads in every stage
+  await row.getByRole("button").click();
+  await expect(page.getByRole("blockquote")).toContainText("PAY-4012");
+  await expectNothingClipped(page);
+
+  await open(page, "Documents");
+  await page.getByRole("button", { name: /^Delete payments_incident/ }).click();
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await expect(page.locator("tbody").getByText("Indexed")).toHaveCount(1);
+  await page.getByRole("button", { name: /^Delete payments_incident/ }).click();
+  await page.getByRole("button", { name: "Delete document" }).click();
+  await expect(page.getByText("No documents yet")).toBeVisible();
+});
+
+test("the overview fills with real activity, and the sidebar stays collapsed", async ({ page }) => {
+  await signUp(page);
+  await expect(page.getByRole("heading", { name: "Your research workspace starts here." })).toBeVisible();
+  await expectNothingClipped(page);
+  await upload(page);
+  await open(page, "Research Chat");
+  await ask(page, "What does error PAY-4012 mean?");
+  await open(page, "Overview");
+  await expect(page.getByRole("button", { name: /: 1 conversation, 1 document$/ })).toHaveCount(1);
+  await expect(page.getByText("1 answer so far", { exact: false })).toBeVisible();
+  await expectNothingClipped(page);
+  const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze();
+  expect(violations.map((v) => `${v.id} ${v.nodes.map((n) => n.html.slice(0, 140)).join(" | ")}`)).toEqual([]);
+  if (isPhone(page)) return;
+  await page.getByRole("button", { name: "Collapse sidebar" }).click();
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Expand sidebar" })).toBeVisible();
+  await page.getByRole("link", { name: "Documents", exact: true }).click();
+  await expect(page).toHaveURL("/documents");
 });
 
 test("everything still fits at 360 px", async ({ page }, info) => {

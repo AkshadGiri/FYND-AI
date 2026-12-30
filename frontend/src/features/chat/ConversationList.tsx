@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Check, Loader2, Pencil, Plus, Trash2, X } from "lucide-react";
 import { Button, Input } from "@/components/ui/primitives";
+import { confirm } from "@/components/ui/confirm";
 import { SkeletonRows } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { api } from "@/services/api";
@@ -60,8 +61,8 @@ export function ConversationList({ list, current, onNew, onDeleted, onPick }: {
   }
   function stopEditing() { refocus.current = editing!.id; setEditing(null); }
 
-  const remove = (c: ConversationOut) => {
-    if (!window.confirm(`Delete "${c.title ?? "Untitled"}"? Its questions and answers can't be recovered.`)) return;
+  const remove = async (c: ConversationOut) => {
+    if (!await confirm({ title: `Delete "${c.title ?? "Untitled"}"?`, body: "Its questions and answers can't be recovered.", action: "Delete conversation" })) return;
     run(c.id, "Couldn't delete the conversation", async () => {
       await api.deleteConversation(c.id);
       setItems((old) => old!.filter((x) => x.id !== c.id));
@@ -73,7 +74,7 @@ export function ConversationList({ list, current, onNew, onDeleted, onPick }: {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="p-3"><Button variant="outline" className="w-full" onClick={onNew}><Plus />New conversation</Button></div>
-      {error && <p role="alert" className="px-4 pb-2 text-xs text-red-300">{error}</p>}
+      {error && <p role="alert" className="px-4 pb-2 text-sm text-bad">{error}</p>}
       <div className="scrollbar-thin flex-1 space-y-0.5 overflow-y-auto px-2 pb-3">
         {!items && !error && <SkeletonRows label="Loading conversations" className="h-7" />}
         {items?.map((c) => editing?.id === c.id ? (
@@ -84,9 +85,9 @@ export function ConversationList({ list, current, onNew, onDeleted, onPick }: {
             <Button type="button" size="icon" variant="ghost" aria-label="Cancel renaming" onClick={stopEditing}><X /></Button>
           </form>
         ) : (
-          <div key={c.id} className={cn("group flex items-center rounded", c.id === current ? "bg-muted text-foreground" : "text-muted-foreground hover:bg-muted/60")}>
+          <div key={c.id} className={cn("group flex items-center rounded-md transition-colors", c.id === current ? "bg-elevated text-foreground" : "text-muted-foreground hover:bg-elevated/70 hover:text-foreground")}>
             <Link to={`/chat/${c.id}`} onClick={onPick} title={c.title ?? undefined} aria-current={c.id === current ? "page" : undefined}
-              className="min-w-0 flex-1 truncate rounded px-2.5 py-2 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60">{c.title ?? "Untitled"}</Link>
+              className="min-w-0 flex-1 truncate rounded-md px-3 py-2 text-sm">{c.title ?? "Untitled"}</Link>
             <div className={cn("flex shrink-0", c.id !== current && busy !== c.id && "lg:sr-only lg:group-focus-within:not-sr-only lg:group-focus-within:flex lg:group-hover:not-sr-only lg:group-hover:flex")}>
               <Button size="icon" variant="ghost" className="size-7 [&_svg]:size-3.5" title="Rename" aria-label={`Rename ${c.title ?? "Untitled"}`} disabled={!!busy} autoFocus={refocus.current === c.id}
                 onClick={() => { refocus.current = null; setEditing({ id: c.id, title: c.title ?? "" }); }}><Pencil /></Button>

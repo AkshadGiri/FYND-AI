@@ -4,9 +4,11 @@ import Admin from "./Admin";
 import Evaluation from "./Evaluation";
 import Inspector from "./Inspector";
 import { Layout } from "@/components/Layout";
+import { confirm as ask } from "@/components/ui/confirm";
 import { api } from "@/services/api";
 import type { AdminUser } from "@/types/api";
 
+vi.mock("@/components/ui/confirm", () => ({ confirm: vi.fn() }));
 vi.mock("@/lib/auth", () => ({ useAuth: () => ({ user: { id: "me", email: "me@b.co", role: "admin" }, logout: vi.fn() }) }));
 beforeEach(() => { vi.restoreAllMocks(); });
 
@@ -34,14 +36,14 @@ it("Admin: search is labelled, and disabling asks first", async () => {
   vi.spyOn(api, "adminStats").mockRejectedValue(new Error("no stats"));
   vi.spyOn(api, "adminUsers").mockResolvedValue({ items: [user], total: 1, limit: 100, offset: 0 });
   const update = vi.spyOn(api, "adminUpdateUser").mockResolvedValue(user);
-  const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+  const confirm = vi.mocked(ask).mockResolvedValue(false);
   render(<MemoryRouter><Admin /></MemoryRouter>);
   const button = await screen.findByRole("button", { name: "Disable ann@b.co" });
   labelled();
   await act(async () => { fireEvent.click(button); });
-  expect(confirm).toHaveBeenCalledWith(expect.stringContaining("ann@b.co"));
+  expect(confirm).toHaveBeenCalledWith(expect.objectContaining({ title: "Disable ann@b.co?" }));
   expect(update).not.toHaveBeenCalled();
-  confirm.mockReturnValue(true);
+  confirm.mockResolvedValue(true);
   await act(async () => { fireEvent.click(button); });
   expect(update).toHaveBeenCalledWith("u1", { is_active: false });
 });
@@ -56,7 +58,7 @@ it("Evaluation: every field is labelled and strategies say whether they are sele
 
 it("each route sets the page title, and the phone menu closes after navigating", async () => {
   render(<MemoryRouter initialEntries={["/"]}><Routes><Route element={<Layout />}><Route path="*" element="page" /></Route></Routes></MemoryRouter>);
-  expect(document.title).toBe("Dashboard · FYND RAG");
+  expect(document.title).toBe("Overview · FYND RAG");
   fireEvent.click(screen.getByRole("button", { name: "Open menu" }));
   const menu = await screen.findByRole("dialog", { name: "Menu" });
   await act(async () => { fireEvent.click(within(menu).getByRole("link", { name: "Documents" })); });

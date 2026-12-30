@@ -4,6 +4,7 @@ import Chat from "./Chat";
 import { api, streamChat, type StreamHandlers } from "@/services/api";
 import type { ChatFinal, ConversationOut } from "@/types/api";
 
+vi.mock("@/components/ui/confirm", () => ({ confirm: vi.fn(async () => true) }));
 vi.mock("@/services/api", async (orig) => ({ ...(await orig<typeof import("@/services/api")>()), streamChat: vi.fn() }));
 
 function Probe() {
@@ -35,6 +36,7 @@ beforeEach(() => {
     calls.push({ body, h, signal: signal!, end: resolve });
   }));
   vi.spyOn(api, "history").mockResolvedValue(page([conv("one", "first?"), conv("two", "second?")]));
+  vi.spyOn(api, "limits").mockResolvedValue({ max_upload_mb: 1, allowed_types: ["md"], documents_used: 1, max_documents: 25, bytes_used: 1, max_bytes: 9 });
   vi.spyOn(api, "conversation").mockImplementation(async (id) => page([conv(id, `question ${id}`)]));
 });
 afterEach(() => vi.restoreAllMocks());
@@ -173,7 +175,6 @@ it("renames a conversation", async () => {
 });
 
 it("deletes the open conversation and leaves it; a failure is shown and nothing disappears", async () => {
-  vi.spyOn(window, "confirm").mockReturnValue(true);
   const del = vi.spyOn(api, "deleteConversation").mockRejectedValueOnce(new Error("server down")).mockResolvedValue(undefined);
   renderChat("/chat/one");
   await screen.findByText("answer one");

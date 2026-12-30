@@ -10,7 +10,7 @@
 
 FYND RAG is a document research assistant. You upload documents and ask questions. It retrieves passages with four interchangeable strategies (dense vector search, BM25, Reciprocal Rank Fusion and cross-encoder reranking). It then generates an answer in which every factual paragraph carries an inline citation, and checks each citation separately: is it real, and does the cited passage actually support the claim? Retrieval quality is measured against a fixed evaluation dataset. RAGAS also runs when an evaluator LLM is configured.
 
-![Research chat: a question about an error code, and a follow-up answered from the same source](docs/images/chat.png)
+![Research chat: a question about an error code, answered with a citation, and a follow-up question](docs/images/chat.png)
 
 *"Is it retryable?" is understood as a question about PAY-4012. Each answer is quoted from a source, and its citation is checked against that source.*
 
@@ -28,13 +28,16 @@ FYND RAG handles each one: hybrid retrieval plus reranking for (1), an independe
 
 ## Features
 
+- **Research overview:** documents, questions and average times, activity per day, how many answers had verified citations, and your latest documents. Every number comes from your own data; a new account sees the steps to get started instead.
 - **Ingestion:** PDF, DOCX, TXT and Markdown. Uploads are validated by extension, MIME type and content sniffing, and checked for duplicates by SHA-256. Text is cleaned and split into sentence-aware chunks (800 tokens, 120 overlap by default) that never cross a page boundary, so each citation resolves to exactly one page. Processing runs in the background, and an interrupted ingestion is picked up again after a restart.
 - **Four retrieval modes:** `vector`, `bm25`, `hybrid` (RRF) and `hybrid_rerank` (RRF + cross-encoder). All parameters come from environment variables or per-request overrides.
 - **Follow-up questions:** "Is it retryable?" is resolved against the conversation before retrieval. With an LLM the question is rewritten to stand alone; without one, the key terms of the previous question are added. Earlier answers are never used as evidence, and the inspector shows the rewritten query.
 - **Conversations:** every conversation has its own URL that survives a refresh and the Back button. Conversations can be renamed and deleted.
+- **Evidence beside the answer:** clicking a citation opens the exact passage with its surrounding text next to the answer (in a drawer on smaller screens). An answer can be copied together with its sources.
+- **Document library:** drag and drop, upload progress for each file, search by name, filters by status and type, and a preview of each document's passages.
 - **Search in chosen documents:** a question can be limited to one or more of your documents.
 - **Phones and accessibility:** below 768 px the navigation and the chat history become drawers and the document table becomes cards; nothing is cut off at 360 px. The main pages pass axe's automated WCAG 2.2 A and AA rules at 1366 and 390 px.
-- **Retrieval inspector:** shows the vector, BM25, RRF and cross-encoder results with their scores and original ranks, plus the exact context sent to the LLM.
+- **Retrieval inspector:** one table compares the rank and score of every passage in vector search, BM25, RRF and the cross-encoder, and shows which passages reached the final context. Each stage can also be opened on its own, with the exact context sent to the LLM.
 - **Strict inline citations:** the backend assigns citation numbers, and the LLM never invents source metadata. Answers render as Markdown with clickable citations; raw HTML is shown as text and remote images are not loaded.
 - **Citation validation:** a deterministic check for missing or invalid IDs, a lexical + semantic support score for each sentence, and an optional LLM entailment veto. A failed answer gets one regeneration with feedback. If it fails again, only verified paragraphs are kept and a warning is shown.
 - **Insufficient evidence:** if nothing is retrieved, or the top cross-encoder score is below a threshold, the LLM is not called at all.
@@ -44,14 +47,16 @@ FYND RAG handles each one: hybrid retrieval plus reranking for (1), an independe
 
 ## Screenshots
 
+![Research overview: totals, activity per day, how the answers held up, and recent documents](docs/images/overview.png)
+
 | | |
 |---|---|
-| ![Citation drawer](docs/images/citation.png) **Citations open their source.** Click a number to read the exact passage it refers to. | ![Retrieval inspector](docs/images/inspector.png) **Retrieval inspector.** The original question, the rewritten one, and every retrieval stage. |
-| ![Evaluation page](docs/images/evaluation.png) **Evaluation.** All four strategies on the same dataset. Metrics that were not measured show "—". | ![Documents page](docs/images/documents.png) **Documents.** A result for every uploaded file, with the reason if it was not accepted. |
+| ![Evidence panel](docs/images/citation.png) **Citations open their source.** Click a number to read the exact passage it refers to. | ![Retrieval inspector](docs/images/inspector.png) **Retrieval inspector.** The rank and score of each passage at every stage. |
+| ![Evaluation page](docs/images/evaluation.png) **Evaluation.** All four strategies on the same dataset. Metrics that were not measured show "—". | ![Documents page](docs/images/documents.png) **Documents.** Upload, search, filter and open your files. |
 
-![Four phone screens: navigation menu, chat, conversation list and documents](docs/images/mobile.png)
+![Four phone screens: overview, chat, retrieval inspector and documents](docs/images/mobile.png)
 
-**On a phone (390 px).** Navigation menu, chat, conversations and documents.
+**On a phone (390 px).** Overview, chat, retrieval inspector and documents.
 
 The screenshots show this repository's code running locally with the free-tier models (int8 ONNX) on [data/sample_documents](data/sample_documents), without an LLM key (extractive mode).
 
@@ -192,7 +197,7 @@ Every claim below can be checked against a file in this repository or a command 
 | Relevance is labelled by hand | [dataset.json](data/evaluation_dataset/dataset.json): 20 questions with the passages that answer them |
 | Follow-ups are resolved without treating earlier answers as evidence | [test_followups.py](backend/tests/test_followups.py) |
 | The answer-relevance numbers | [relevance-check.json](docs/proof/relevance-check.json) |
-| The tests pass | [test-results.txt](docs/proof/test-results.txt): 135 backend, 50 frontend and 29 browser tests, listed by name |
+| The tests pass | [test-results.txt](docs/proof/test-results.txt): 135 backend, 59 frontend and 37 browser tests, listed by name |
 | Users cannot see each other's data | [test_auth.py](backend/tests/test_auth.py) |
 | Rate limits cannot be bypassed with a forged `X-Forwarded-For`, and per-user limits hold under parallel requests | [test_security.py](backend/tests/test_security.py) |
 
@@ -255,7 +260,7 @@ cd frontend && npm install && npm run dev   # http://localhost:5173, proxies /ap
 
 ```bash
 cd backend && pytest        # 135 tests: ingestion, retrieval, RRF, reranking, citations, follow-ups, metrics, API, auth, isolation, limits
-cd frontend && npm test     # 50 tests: chat streaming and URLs, history, uploads, Markdown and citations, sessions, labels, crash screen, CSP
+cd frontend && npm test     # 59 tests: chat streaming and URLs, history, uploads, overview, inspector, Markdown and citations, sessions, labels, crash screen, CSP
 
 # Browser tests (Chrome and Firefox, 1366 and 390 px). They need the backend requirements and a build
 cd frontend && npx playwright install chromium firefox
@@ -264,7 +269,7 @@ npm run build && npm run test:e2e
 
 The backend tests replace external dependencies with deterministic stand-ins: SQLite for PostgreSQL, embedded in-memory Qdrant (the real Qdrant query engine), a hashing embedder, a lexical reranker, a scripted LLM, and an `httpx.MockTransport` for the OpenAI-compatible client. Integration tests drive the full HTTP flow: upload → background ingestion → inspect → chat (blocking and SSE) → history → evaluation run → export → delete.
 
-The browser tests run the built site, with its production Content-Security-Policy, against the real API with stand-in models. They cover sign-in, upload, ask, stop, starting a new conversation mid-reply, refresh, document selection and accessibility. Any console error fails the test. [GitHub Actions](.github/workflows/ci.yml) runs the backend tests, type check, frontend tests, build and browser tests on every pull request and every push to `main`.
+The browser tests run the built site, with its production Content-Security-Policy, against the real API with stand-in models. They cover sign-in, upload, ask, stop, starting a new conversation mid-reply, refresh, document selection, the inspector, the overview and accessibility. Any console error fails the test. [GitHub Actions](.github/workflows/ci.yml) runs the backend tests, type check, frontend tests, build and browser tests on every pull request and every push to `main`.
 
 ## Configuration
 
@@ -356,7 +361,13 @@ Uploads are checked by extension, MIME type and magic bytes (and the DOCX zip st
 
 ## Design
 
-The interface is dark-first, built from charcoal surfaces with a single violet accent. Chart series use a fixed colour per strategy (Vector, BM25, Hybrid, Hybrid + Rerank), so a strategy keeps its colour when others are filtered out. The palette was checked with a colour-vision-deficiency validator against the `#16161a` chart surface: all checks pass, and the worst adjacent pair still has a ΔE of 11 under protanopia. Metrics that were not measured show "—" with the reason, never a number. Inter and JetBrains Mono are served from the site itself, so no request goes to a font service. The charts, Evaluation and Admin load only when they are opened.
+The interface is dark, on blue-black surfaces with a violet accent. Its recurring mark is a bracketed passage, `[ ▬ ]`: it is the logo, the shape of a citation and the frame around quoted evidence. The colours, type sizes and shadows are tokens in [tailwind.config.js](frontend/tailwind.config.js) and [index.css](frontend/src/index.css).
+
+- **Contrast.** White on the accent `#8B7CFF` is only 3.3:1, so buttons use a deeper violet-to-blue gradient that keeps white text at 4.8:1 or better.
+- **Charts.** Each strategy keeps its colour when others are filtered out. The palettes were checked with a colour-vision-deficiency validator against the `#121725` chart surface, and all checks pass. Metrics that were not measured show "—" or "Not measured" with the reason, never a number.
+- **Motion.** Short transitions show what opened or changed. They are switched off when the system asks for reduced motion.
+- **Fonts.** Geist and JetBrains Mono are served from the site itself, so no request goes to a font service.
+- **Loading.** Apart from sign-in and the overview, each page loads when it is opened. The charts library is a separate download.
 
 ## Limitations
 
@@ -366,6 +377,7 @@ The interface is dark-first, built from charcoal surfaces with a single violet a
 - **Wrong refusals happen.** "What is HNSW and which parameters tune it?" is refused on the live index settings although the sample primer covers HNSW: its document is a single large chunk, and the cross-encoder scores it below the threshold.
 - **CPU reranking latency.** The cross-encoder dominates query latency on CPU (about 1.2–1.7 s at 800-token chunks).
 - **Heuristic support scoring.** The lexical/semantic score can accept a paraphrase that subtly contradicts its source; enable LLM entailment for stricter checks.
+- **No trends over time for speed or quality.** The overview shows averages and counts. The API does not provide a history of latency or retrieval quality, so no trend is drawn.
 - **Single-node in-memory pieces.** BM25 and the rate limiter live in process memory, so running several API replicas would need Redis or OpenSearch, and a restart clears the rate-limit and failed-login counters (daily question counts are in PostgreSQL). On the free deployment the vectors do too, which means startup time grows with the corpus.
 - **Free-tier limits.** Cold starts take about a minute, uploads are capped at 10 MB, and the 512 MB of RAM leaves room for a modest corpus rather than thousands of documents.
 - **A failed-login throttle can lock someone out.** Whoever keeps guessing passwords for an address also blocks its owner from signing in for up to 15 minutes. Existing sessions keep working.

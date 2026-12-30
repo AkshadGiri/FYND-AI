@@ -20,19 +20,21 @@ const MAP: Record<string, { tone: "good" | "warn" | "bad" | "neutral" | "primary
   waiting: { tone: "neutral", label: "Waiting", icon: <Loader2 /> },
   duplicate: { tone: "warn", label: "Duplicate", icon: <CircleSlash /> },
   rejected: { tone: "bad", label: "Rejected", icon: <ShieldAlert /> },
+  job_failed: { tone: "bad", label: "Failed", icon: <ShieldAlert /> },
   error: { tone: "bad", label: "Error", icon: <ShieldAlert /> },
 };
 
-export function StatusBadge({ status }: { status: string | null | undefined }) {
-  const m = MAP[status ?? ""] ?? { tone: "neutral" as const, label: status ?? "unknown", icon: <CircleSlash /> };
+/** `job`: the status of a document or a benchmark run, where "failed" says nothing about citations. */
+export function StatusBadge({ status, job }: { status: string | null | undefined; job?: boolean }) {
+  const m = MAP[job && status === "failed" ? "job_failed" : status ?? ""] ?? { tone: "neutral" as const, label: status ?? "unknown", icon: <CircleSlash /> };
   return <Badge tone={m.tone}>{m.icon}{m.label}</Badge>;
 }
 
 export const PARA_STATUS: Record<string, { cls: string; label: string }> = {
-  supported: { cls: "bg-emerald-400", label: "Supported by cited passage" },
-  weakly_supported: { cls: "bg-amber-400", label: "Weakly supported" },
-  unsupported: { cls: "bg-red-400", label: "Not supported by cited passage" },
-  missing_citation: { cls: "bg-red-400", label: "Missing citation" },
-  invalid_citation: { cls: "bg-red-400", label: "Invalid citation id" },
-  non_factual: { cls: "bg-zinc-600", label: "Non-factual (heading / lead-in)" },
+  supported: { cls: "bg-good", label: "Supported by cited passage" },
+  weakly_supported: { cls: "bg-warn", label: "Weakly supported" },
+  unsupported: { cls: "bg-bad", label: "Not supported by cited passage" },
+  missing_citation: { cls: "bg-bad", label: "Missing citation" },
+  invalid_citation: { cls: "bg-bad", label: "Invalid citation id" },
+  non_factual: { cls: "bg-muted-foreground/40", label: "Non-factual (heading / lead-in)" },
 };

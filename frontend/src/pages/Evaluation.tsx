@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Download, FlaskConical, Play } from "lucide-react";
 import { api } from "@/services/api";
 import { useAsync } from "@/hooks/useAsync";
-import { PageHeader } from "@/components/Layout";
+import { PageBody, PageHeader } from "@/components/Layout";
 import { Badge, Button, Card, CardContent, CardHeader, CardTitle, Empty, Select } from "@/components/ui/primitives";
 import { StatusBadge } from "@/components/StatusBadge";
 import { StrategyBars, TrendLines } from "@/components/charts";
@@ -18,9 +18,9 @@ function MetricCell({ label, value, note }: { label: string; value: number | nul
   const measured = value !== null && value !== undefined;
   return (
     <div className="rounded-md border border-border p-3">
-      <div className="text-[11px] text-muted-foreground">{label}</div>
-      <div className={cn("mt-1 font-mono text-xl tabular-nums", !measured && "text-muted-foreground")}>{measured ? value.toFixed(3) : "—"}</div>
-      <div className="mt-0.5 text-[11px] text-muted-foreground">{measured ? "measured" : note ?? "not measured"}</div>
+      <div className="text-xs text-muted-foreground">{label}</div>
+      <div className={cn("mt-1 text-xl font-semibold tabular-nums tracking-tight", !measured && "text-muted-foreground")}>{measured ? value.toFixed(3) : "—"}</div>
+      <div className="mt-0.5 text-xs text-muted-foreground">{measured ? "measured" : note ?? "not measured"}</div>
     </div>
   );
 }
@@ -70,18 +70,18 @@ export default function Evaluation() {
           <Button variant="outline" size="sm" onClick={() => api.exportRun(current.id, "csv")}><Download />CSV</Button>
           <Button variant="outline" size="sm" onClick={() => api.exportRun(current.id, "json")}><Download />JSON</Button>
         </>)} />
-      <div className="space-y-5 p-6">
+      <PageBody>
         <Card className="p-4">
           <div className="flex flex-wrap items-end gap-4">
             <div><div className="mb-1.5 text-xs text-muted-foreground">Strategies</div>
               <div className="flex flex-wrap gap-1.5">{ALL.map((s) => (
                 <button key={s} aria-pressed={strategies.includes(s)} onClick={() => setStrategies((x) => x.includes(s) ? x.filter((y) => y !== s) : [...x, s])}
-                  className={cn("rounded-full border px-3 py-1 text-xs", strategies.includes(s) ? "border-primary/50 bg-primary/15 text-foreground" : "border-border text-muted-foreground")}>{STRATEGY_LABEL[s]}</button>
+                  className={cn("h-9 rounded-md border px-3 text-sm transition-colors", strategies.includes(s) ? "border-brand bg-brand/15 text-foreground" : "border-border-strong text-muted-foreground hover:text-foreground")}>{STRATEGY_LABEL[s]}</button>
               ))}</div></div>
             <div><div className="mb-1.5 text-xs text-muted-foreground">K</div><Select aria-label="K" value={topK} onChange={(e) => setTopK(Number(e.target.value))}>{[1, 3, 5, 10].map((v) => <option key={v}>{v}</option>)}</Select></div>
-            <label className="flex items-center gap-2 pb-2 text-xs text-muted-foreground"><input type="checkbox" checked={withGen} onChange={(e) => setWithGen(e.target.checked)} />Generate answers (+ RAGAS)</label>
+            <label className="flex items-center gap-2 h-9 text-sm text-muted-foreground"><input type="checkbox" className="accent-brand" checked={withGen} onChange={(e) => setWithGen(e.target.checked)} />Generate answers (+ RAGAS)</label>
             <Button onClick={start} disabled={!strategies.length || (runs.data ? running(runs.data) : false)}><Play />Run benchmark</Button>
-            {err && <span role="alert" className="text-sm text-red-300">{err}</span>}
+            {err && <span role="alert" className="text-sm text-bad">{err}</span>}
           </div>
         </Card>
 
@@ -90,14 +90,14 @@ export default function Evaluation() {
             <CardHeader><CardTitle>Run history</CardTitle></CardHeader>
             <CardContent className="space-y-1">
               {!runs.data && !runs.error && <SkeletonRows label="Loading runs" rows={3} className="h-14" />}
-              {runs.error && <p role="alert" className="text-sm text-red-300">{runs.error}</p>}
+              {runs.error && <p role="alert" className="text-sm text-bad">{runs.error}</p>}
               {runs.data && !runs.data.items.length && <Empty icon={<FlaskConical className="size-5" />} title="No runs yet" />}
               {runs.data?.items.map((r) => (
                 <button key={r.id} onClick={() => setSelected(r.id)}
-                  className={cn("w-full rounded-md border px-3 py-2 text-left", r.id === current?.id ? "border-primary/50 bg-primary/10" : "border-transparent hover:bg-muted")}>
-                  <div className="flex items-center justify-between gap-2"><span className="font-mono text-[11px]">{r.id.slice(0, 8)}</span><StatusBadge status={r.status} /></div>
-                  <div className="mt-1 text-[11px] text-muted-foreground">{new Date(r.created_at).toLocaleString()} · K={String(r.configuration.top_k)} · {(r.configuration.strategies as string[]).length} strategies</div>
-                  {r.error && <div className="mt-1 text-[11px] text-red-300">{r.error}</div>}
+                  className={cn("w-full rounded-md border px-3 py-2 text-left", r.id === current?.id ? "border-brand/60 bg-brand/10" : "border-transparent hover:bg-elevated")}>
+                  <div className="flex items-center justify-between gap-2"><span className="font-mono text-xs">{r.id.slice(0, 8)}</span><StatusBadge job status={r.status} /></div>
+                  <div className="mt-1 text-xs text-muted-foreground">{new Date(r.created_at).toLocaleString()} · K={String(r.configuration.top_k)} · {(r.configuration.strategies as string[]).length} strategies</div>
+                  {r.error && <div className="mt-1 text-xs text-bad">{r.error}</div>}
                 </button>
               ))}
             </CardContent>
@@ -119,7 +119,7 @@ export default function Evaluation() {
                     <MetricCell label={`NDCG@${k}`} value={agg?.[`ndcg@${k}`] as number} />
                   </div>
                   <div>
-                    <div className="mb-2 flex items-center gap-2 text-xs text-muted-foreground">RAGAS ({String(m.generation.strategy ?? "—")}) <StatusBadge status={ragas?.status} /></div>
+                    <div className="mb-2 flex items-center gap-2 text-xs text-muted-foreground">RAGAS ({String(m.generation.strategy ?? "—")}) <StatusBadge job status={ragas?.status} /></div>
                     <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                       <MetricCell label="Context Precision" value={ragas?.context_precision as number} note={ragasNote} />
                       <MetricCell label="Context Recall" value={ragas?.context_recall as number} note={ragasNote} />
@@ -147,7 +147,7 @@ export default function Evaluation() {
               </Card>
 
               <div className="grid gap-5 2xl:grid-cols-2">
-                <Card><CardHeader><CardTitle>Strategy comparison · this run</CardTitle></CardHeader><CardContent><StrategyBars {...strategyChartData(m)} /></CardContent></Card>
+                <Card><CardHeader><CardTitle>Strategies compared, this run</CardTitle></CardHeader><CardContent><StrategyBars {...strategyChartData(m)} /></CardContent></Card>
                 <Card>
                   <CardHeader><CardTitle>Trend across completed runs</CardTitle>
                     <Select aria-label="Trend metric" value={trendMetric} onChange={(e) => setTrendMetric(e.target.value)}>{["precision", "recall", "hit_rate", "ndcg", "mrr"].map((x) => <option key={x}>{x}</option>)}</Select></CardHeader>
@@ -157,7 +157,7 @@ export default function Evaluation() {
 
               <Card>
                 <CardHeader className="flex-wrap">
-                  <CardTitle>Per-question breakdown · {STRATEGY_LABEL[focus]}</CardTitle>
+                  <CardTitle>Question by question: {STRATEGY_LABEL[focus]}</CardTitle>
                   <label className="flex items-center gap-2 text-xs text-muted-foreground"><input type="checkbox" checked={onlyFailed} onChange={(e) => setOnlyFailed(e.target.checked)} />Failures only (miss@K or failed validation)</label>
                 </CardHeader>
                 <div tabIndex={0} role="region" aria-label="Per-question results" className="relative scrollbar-thin overflow-x-auto">
@@ -169,9 +169,9 @@ export default function Evaluation() {
                       const rm = r.retrieval_metrics as Record<string, number | null | string>;
                       const miss = rm[`hit_rate@${k}`] === 0;
                       return (
-                        <tr key={r.id} className={cn("border-b border-border/60 align-top", miss && "bg-red-500/5")}>
+                        <tr key={r.id} className={cn("border-b border-border align-top", miss && "bg-bad/5")}>
                           <td className="px-4 py-2"><span className="font-mono text-muted-foreground">{r.question_id}</span> {r.question}
-                            <div className="mt-1 flex flex-wrap gap-1">{r.retrieved_chunks.map((c, i) => <span key={i} title={c.content} className={cn("rounded px-1 font-mono text-[11px]", c.relevant ? "bg-emerald-500/15 text-emerald-300" : "bg-muted text-muted-foreground")}>{c.document_name.split(".")[0]}#{c.chunk_index}</span>)}</div></td>
+                            <div className="mt-1 flex flex-wrap gap-1">{r.retrieved_chunks.map((c, i) => <span key={i} title={c.content} className={cn("rounded px-1 font-mono text-xs", c.relevant ? "bg-good/15 text-good" : "bg-muted text-muted-foreground")}>{c.document_name.split(".")[0]}#{c.chunk_index}</span>)}</div></td>
                           <td className="px-2 py-2 text-muted-foreground">{String(rm.query_type).replace(/_/g, " ")}</td>
                           {[`precision@${k}`, `recall@${k}`, "mrr", `ndcg@${k}`].map((x) => <td key={x} className="px-2 py-2 font-mono">{fmt(rm[x] as number, 2)}</td>)}
                           <td className="px-2 py-2 font-mono">{fmt(r.ragas_metrics.faithfulness as number, 2)}</td>
@@ -186,12 +186,12 @@ export default function Evaluation() {
               </Card>
 
               <Card><CardHeader><CardTitle>Configuration</CardTitle></CardHeader>
-                <CardContent><pre className="overflow-x-auto rounded-md bg-background p-3 font-mono text-[11px] text-muted-foreground">{JSON.stringify({ dataset: detail?.dataset_version, corpus: m.corpus, ...detail?.configuration }, null, 2)}</pre>
-                  {Object.keys(m.dataset_warnings ?? {}).length > 0 && <p className="mt-2 text-xs text-amber-300">Dataset warnings: {JSON.stringify(m.dataset_warnings)}</p>}</CardContent></Card>
+                <CardContent><pre className="overflow-x-auto rounded-md bg-background p-3 font-mono text-xs text-muted-foreground">{JSON.stringify({ dataset: detail?.dataset_version, corpus: m.corpus, ...detail?.configuration }, null, 2)}</pre>
+                  {Object.keys(m.dataset_warnings ?? {}).length > 0 && <p className="mt-2 text-xs text-warn">Dataset warnings: {JSON.stringify(m.dataset_warnings)}</p>}</CardContent></Card>
             </>)}
           </div>
         </div>
-      </div>
+      </PageBody>
     </div>
   );
 }

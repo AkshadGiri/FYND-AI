@@ -1,98 +1,95 @@
+import { ChevronRight, ScanSearch } from "lucide-react";
 import type { FusedChunk, RetrievalTrace, ScoredChunk } from "@/types/api";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge, Empty } from "@/components/ui/primitives";
-import { STRATEGY_LABEL, fmt, fmtMs } from "@/lib/utils";
-import { Layers } from "lucide-react";
+import { StageMatrix } from "@/features/inspector/StageMatrix";
+import { STRATEGY_LABEL, cn, fmt, fmtMs, plural } from "@/lib/utils";
 
-const Snippet = ({ text }: { text: string }) => <p className="line-clamp-3 text-xs leading-relaxed text-muted-foreground">{text}</p>;
 const Where = ({ c }: { c: { document_name: string; page_number: number | null; chunk_index: number } }) => (
-  <span className="truncate text-xs text-foreground">{c.document_name}<span className="text-muted-foreground"> · {c.page_number ? `p.${c.page_number}` : `chunk ${c.chunk_index + 1}`}</span></span>
+  <span className="min-w-0 break-words text-sm font-medium">{c.document_name}<span className="font-normal text-muted-foreground">, {c.page_number ? `page ${c.page_number}` : `chunk ${c.chunk_index + 1}`}</span></span>
 );
 
-function ScoredTable({ rows, scoreLabel, digits = 4 }: { rows: ScoredChunk[]; scoreLabel: string; digits?: number }) {
-  if (!rows.length) return <Empty title="No results for this stage" />;
+type Row = ScoredChunk | FusedChunk;
+/** One stage as a ranked list; `facts` are the numbers that stage worked with. */
+function Ranked({ rows, rank, facts }: { rows: Row[]; rank: (r: Row, i: number) => number; facts: (r: Row) => [string, string][] }) {
+  if (!rows.length) return <Empty title="No results for this stage">This retrieval mode doesn't use it, or it found nothing.</Empty>;
   return (
-    <div className="space-y-2">
-      {rows.map((r) => (
-        <div key={r.chunk_id} className="grid grid-cols-[2.5rem_1fr_6rem] gap-3 rounded-md border border-border p-3">
-          <span className="font-mono text-sm text-muted-foreground">#{r.rank}</span>
-          <div className="min-w-0 space-y-1"><Where c={r} /><Snippet text={r.content} /></div>
-          <div className="text-right"><div className="font-mono text-sm">{r.score.toFixed(digits)}</div><div className="text-[11px] text-muted-foreground">{scoreLabel}</div></div>
-        </div>
-      ))}
-    </div>
-  );
-}
-
-function FusedTable({ rows, showRerank }: { rows: FusedChunk[]; showRerank?: boolean }) {
-  if (!rows.length) return <Empty title="No results for this stage" />;
-  return (
-    <div className="space-y-2">
+    <ol className="space-y-2">
       {rows.map((r, i) => (
-        <div key={r.chunk_id} className="grid grid-cols-[2.5rem_1fr_auto] gap-3 rounded-md border border-border p-3">
-          <span className="font-mono text-sm text-muted-foreground">#{showRerank ? r.rerank_rank ?? i + 1 : r.rank}</span>
-          <div className="min-w-0 space-y-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <Where c={r} />
-              {r.sources.map((s) => <Badge key={s} tone={s === "vector" ? "primary" : "neutral"}>{s}</Badge>)}
-            </div>
-            <Snippet text={r.content} />
+        <li key={r.chunk_id} className="flex gap-4 rounded-lg border border-border p-4">
+          <span className="w-7 shrink-0 text-section tabular-nums text-primary">#{rank(r, i)}</span>
+          <div className="min-w-0 flex-1">
+            <Where c={r} />
+            <dl className="mt-1 flex flex-wrap gap-x-4 gap-y-0.5 text-meta">{facts(r).map(([k, v]) => <div key={k} className="flex gap-1.5"><dt className="text-muted-foreground">{k}</dt><dd className="tabular-nums">{v}</dd></div>)}</dl>
+            <p className="mt-2 line-clamp-3 break-words text-sm leading-relaxed text-muted-foreground">{r.content}</p>
           </div>
-          <div className="grid grid-cols-2 gap-x-3 gap-y-0.5 text-right font-mono text-[11px]">
-            {showRerank && <><span className="text-muted-foreground">rerank</span><span className="text-foreground">{fmt(r.rerank_score)}</span></>}
-            <span className="text-muted-foreground">RRF</span><span>{r.rrf_score ? r.rrf_score.toFixed(5) : "—"}</span>
-            {showRerank && <><span className="text-muted-foreground">RRF rank</span><span>{r.rank}</span></>}
-            <span className="text-muted-foreground">vec rank</span><span>{r.vector_rank ?? "—"}</span>
-            <span className="text-muted-foreground">bm25 rank</span><span>{r.bm25_rank ?? "—"}</span>
-          </div>
-        </div>
+        </li>
       ))}
-    </div>
+    </ol>
+  );
+}
+const fusedFacts = (r: Row): [string, string][] => { const f = r as FusedChunk; return [["RRF", f.rrf_score ? f.rrf_score.toFixed(5) : "n/a"], ["vector rank", String(f.vector_rank ?? "not found")], ["BM25 rank", String(f.bm25_rank ?? "not found")]]; };
+
+/** The route the query took: how many passages each stage produced, and how long it needed. */
+function Pipeline({ t }: { t: RetrievalTrace }) {
+  const ms = t.timings_ms;
+  const steps = [
+    ["Vector search", t.vector_results.length, ms.vector_search != null ? ms.vector_search + (ms.embedding ?? 0) : null],
+    ["BM25 search", t.bm25_results.length, ms.bm25_search], ["Rank fusion", t.fused_results.length, ms.rrf],
+    ["Reranking", t.reranked_results.length, ms.reranking], ["Final context", t.final_context.length, ms.retrieval_total],
+  ] as [string, number, number | null | undefined][];
+  return (
+    <ol className="grid gap-1.5 sm:flex sm:flex-wrap sm:gap-x-0 sm:gap-y-2">
+      {steps.map(([label, n, time], i) => {
+        const used = time != null, final = i === steps.length - 1;
+        return (
+          <li key={label} className="flex items-center">
+            {i > 0 && <ChevronRight aria-hidden className="mx-2 hidden size-4 shrink-0 text-muted-foreground/60 sm:block" />}
+            <div className={cn("flex w-full items-baseline justify-between gap-3 rounded-lg border px-3 py-2 sm:block sm:w-auto", final ? "border-brand/50 bg-brand/10" : used ? "border-border-strong bg-elevated" : "border-dashed border-border-strong")}>
+              <div className={cn("text-sm font-medium", !used && "text-muted-foreground")}>{label}</div>
+              <div className="text-meta tabular-nums text-muted-foreground">{!used ? "Not used" : `${plural(n, "passage")}, ${final ? "total " : ""}${time < 1 ? "under 1 ms" : fmtMs(time)}`}</div>
+            </div>
+          </li>
+        );
+      })}
+    </ol>
   );
 }
 
-export function InspectorPanel({ trace }: { trace: RetrievalTrace | null }) {
-  if (!trace) return <Empty icon={<Layers className="size-6" />} title="No retrieval yet">Ask a question to see every stage of the pipeline.</Empty>;
-  const t = trace.timings_ms;
+export function InspectorPanel({ trace: t }: { trace: RetrievalTrace | null }) {
+  if (!t) return <Empty icon={<ScanSearch className="size-7 text-primary" />} title="Run a query to see how the evidence is chosen">Each passage is ranked by meaning, by exact words, by both together, and finally by a model that reads it next to your query.</Empty>;
   return (
-    <div className="space-y-4">
-      <div className="rounded-md border border-border bg-background p-3">
-        <div className="text-[11px] uppercase tracking-wide text-muted-foreground">Original query</div>
-        <div className="mt-1 text-sm">{trace.original_query ?? trace.query}</div>
-        {trace.rewrite && <>
-          <div className="mt-3 text-[11px] uppercase tracking-wide text-muted-foreground">
-            Rewritten query · {trace.rewrite === "llm" ? "by the LLM, from the conversation" : "key terms added from the previous question"}
-          </div>
-          <div className="mt-1 text-sm">{trace.query}</div>
-        </>}
-        <div className="mt-2 flex flex-wrap gap-2 text-[11px] text-muted-foreground">
-          <Badge tone="primary">{STRATEGY_LABEL[trace.mode]}</Badge>
-          {Object.entries(t).map(([k, v]) => <span key={k} className="font-mono">{k.replace(/_/g, " ")}: {fmtMs(v)}</span>)}
-        </div>
+    <div className="animate-fade-in space-y-6">
+      <div>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1"><h2 className="break-words text-section">{t.original_query ?? t.query}</h2><Badge tone="primary">{STRATEGY_LABEL[t.mode]}</Badge></div>
+        {t.rewrite && <p className="mt-1.5 text-sm text-muted-foreground">Searched for <span className="font-medium text-foreground">{t.query}</span>, {t.rewrite === "llm" ? "rewritten by the LLM from the conversation" : "with key terms added from the previous question"}.</p>}
       </div>
-      <Tabs defaultValue="final">
+      <Pipeline t={t} />
+      <Tabs defaultValue="compare">
         <TabsList>
-          <TabsTrigger value="vector">Vector ({trace.vector_results.length})</TabsTrigger>
-          <TabsTrigger value="bm25">BM25 ({trace.bm25_results.length})</TabsTrigger>
-          <TabsTrigger value="rrf">RRF ({trace.fused_results.length})</TabsTrigger>
-          <TabsTrigger value="rerank">Cross-encoder ({trace.reranked_results.length})</TabsTrigger>
-          <TabsTrigger value="final">Final LLM context ({trace.final_context.length})</TabsTrigger>
+          <TabsTrigger value="compare">Compare stages</TabsTrigger>
+          <TabsTrigger value="vector">Vector ({t.vector_results.length})</TabsTrigger>
+          <TabsTrigger value="bm25">BM25 ({t.bm25_results.length})</TabsTrigger>
+          <TabsTrigger value="rrf">RRF ({t.fused_results.length})</TabsTrigger>
+          <TabsTrigger value="rerank">Reranker ({t.reranked_results.length})</TabsTrigger>
+          <TabsTrigger value="final">Final context ({t.final_context.length})</TabsTrigger>
         </TabsList>
-        <TabsContent value="vector"><ScoredTable rows={trace.vector_results} scoreLabel="cosine" /></TabsContent>
-        <TabsContent value="bm25"><ScoredTable rows={trace.bm25_results} scoreLabel="BM25" digits={3} /></TabsContent>
-        <TabsContent value="rrf"><FusedTable rows={trace.fused_results} /></TabsContent>
-        <TabsContent value="rerank"><FusedTable rows={trace.reranked_results} showRerank /></TabsContent>
+        <TabsContent value="compare"><StageMatrix key={`${t.query}-${t.mode}`} trace={t} /></TabsContent>
+        <TabsContent value="vector"><Ranked rows={t.vector_results} rank={(r) => r.rank} facts={(r) => [["cosine similarity", (r as ScoredChunk).score.toFixed(4)]]} /></TabsContent>
+        <TabsContent value="bm25"><Ranked rows={t.bm25_results} rank={(r) => r.rank} facts={(r) => [["BM25 score", (r as ScoredChunk).score.toFixed(3)]]} /></TabsContent>
+        <TabsContent value="rrf"><Ranked rows={t.fused_results} rank={(r) => r.rank} facts={fusedFacts} /></TabsContent>
+        <TabsContent value="rerank"><Ranked rows={t.reranked_results} rank={(r, i) => (r as FusedChunk).rerank_rank ?? i + 1} facts={(r) => [["reranker score", fmt((r as FusedChunk).rerank_score)], ["rank before", String(r.rank)], ...fusedFacts(r)]} /></TabsContent>
         <TabsContent value="final">
-          <p className="mb-2 text-xs text-muted-foreground">Exactly these passages, numbered as shown, were sent to the generator as evidence.</p>
-          <div className="space-y-2">
-            {trace.final_context.map((c, i) => (
-              <div key={c.chunk_id} className="rounded-md border border-border p-3">
-                <div className="mb-1 flex items-center gap-2"><span className="font-mono text-xs font-semibold text-primary">[{i + 1}]</span><Where c={c} /></div>
-                <p className="whitespace-pre-wrap text-xs leading-relaxed text-muted-foreground">{c.content}</p>
-              </div>
+          <p className="mb-3 text-sm text-muted-foreground">Exactly these passages, numbered as shown, are what an answer is written from.</p>
+          <ol className="space-y-3">
+            {t.final_context.map((c, i) => (
+              <li key={c.chunk_id} className="rounded-lg border border-border p-4">
+                <div className="mb-3 flex items-center gap-2.5"><span className="cite-chip min-w-7">[{i + 1}]</span><Where c={c} /></div>
+                <blockquote className="bracketed max-w-[85ch] whitespace-pre-wrap break-words px-5 py-3 text-sm leading-relaxed">{c.content}</blockquote>
+              </li>
             ))}
-            {!trace.final_context.length && <Empty title="Nothing reached the generator" />}
-          </div>
+          </ol>
+          {!t.final_context.length && <Empty title="Nothing reached the generator" />}
         </TabsContent>
       </Tabs>
     </div>

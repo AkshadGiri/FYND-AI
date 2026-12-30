@@ -3,9 +3,10 @@ import { Link, useParams } from "react-router-dom";
 import { ArrowLeft, Bot, ChevronDown, ChevronRight, FileText, Trash2, User as UserIcon } from "lucide-react";
 import { api } from "@/services/api";
 import { useAsync } from "@/hooks/useAsync";
-import { PageHeader } from "@/components/Layout";
+import { PageBody, PageHeader } from "@/components/Layout";
 import { StatusBadge } from "@/components/StatusBadge";
 import { Badge, Button, Card, CardContent, CardHeader, CardTitle, Empty } from "@/components/ui/primitives";
+import { confirm } from "@/components/ui/confirm";
 import { SkeletonRows } from "@/components/ui/skeleton";
 import { AnswerView } from "@/features/chat/AnswerView";
 import { SourcePreview } from "@/features/chat/SourcePreview";
@@ -58,7 +59,7 @@ export default function AdminUser() {
   const [error, setError] = useState<string | null>(null);
 
   async function remove(docId: string, name: string) {
-    if (!confirm(`Delete "${name}" from this user's library? This cannot be undone.`)) return;
+    if (!await confirm({ title: `Delete ${name}?`, body: "It is removed from this user's library and can't be recovered.", action: "Delete document" })) return;
     setError(null);
     try { await api.deleteDocument(docId); await Promise.all([docs.reload(), user.reload()]); }
     catch (e) { setError(`Couldn't delete ${name}: ${(e as Error).message}`); }
@@ -68,8 +69,8 @@ export default function AdminUser() {
     <div>
       <PageHeader title={u?.email ?? "User"} description={u ? `${u.name ?? "No name"} · joined ${new Date(u.created_at).toLocaleDateString()} · last sign-in ${u.last_login_at ? new Date(u.last_login_at).toLocaleString() : "never"}` : undefined}
         actions={<Button variant="outline" size="sm" asChild><Link to="/admin"><ArrowLeft />All users</Link></Button>} />
-      <div className="space-y-6 p-6">
-        {(user.error || error) && <Card role="alert" className="p-4 text-sm text-red-300">{user.error ?? error}</Card>}
+      <PageBody>
+        {(user.error || error) && <Card role="alert" className="p-4 text-sm text-bad">{user.error ?? error}</Card>}
         {u && (
           <div className="flex flex-wrap gap-1.5">
             <Badge tone={u.role === "admin" ? "primary" : "neutral"}>{u.role}</Badge>
@@ -88,7 +89,7 @@ export default function AdminUser() {
                     <div className="truncate font-medium">{d.filename}</div>
                     <div className="text-xs text-muted-foreground">{fmtBytes(d.file_size)} · {d.total_chunks} chunks · {new Date(d.created_at).toLocaleDateString()}</div>
                   </div>
-                  <Badge tone={d.ingestion_status === "indexed" ? "good" : d.ingestion_status === "failed" ? "bad" : "warn"}>{d.ingestion_status}</Badge>
+                  <StatusBadge job status={d.ingestion_status} />
                   <Button size="icon" variant="ghost" aria-label={`Delete ${d.filename}`} onClick={() => remove(d.id, d.filename)}><Trash2 /></Button>
                 </div>
               )) : docs.loading ? <SkeletonRows label="Loading documents" className="h-14" /> : <Empty title="No documents uploaded" />}
@@ -102,7 +103,7 @@ export default function AdminUser() {
             </CardContent>
           </Card>
         </div>
-      </div>
+      </PageBody>
     </div>
   );
 }

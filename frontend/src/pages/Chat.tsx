@@ -1,24 +1,21 @@
 import { useEffect, useRef, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
-import { AlertTriangle, ArrowUp, History, Layers, RotateCw, Square } from "lucide-react";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
+import { History, RotateCw } from "lucide-react";
 import { api, streamChat } from "@/services/api";
-import { Button, Select, Badge } from "@/components/ui/primitives";
-import { StatusBadge } from "@/components/StatusBadge";
-import { AnswerView, SourceList } from "@/features/chat/AnswerView";
-import { ConversationList, useConversations } from "@/features/chat/ConversationList";
-import { DocumentPicker, type Scope } from "@/features/chat/DocumentPicker";
-import { SourcePreview } from "@/features/chat/SourcePreview";
-import { InspectorPanel } from "@/features/inspector/InspectorPanel";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Button, ErrorNote } from "@/components/ui/primitives";
 import { Sheet } from "@/components/ui/sheet";
-import { STRATEGY_LABEL, fmtMs } from "@/lib/utils";
-import type { Citation, Mode, RetrievalTrace, Validation } from "@/types/api";
-
-interface Turn {
-  id: string;
-  question: string; answer: string; status: string; citations: Citation[]; validation: Validation | null;
-  warning: string | null; trace: RetrievalTrace | null; timings: Record<string, number>; mode?: string; error?: string;
-}
+import { Skeleton } from "@/components/ui/skeleton";
+import { ChatMessage, running, type Turn } from "@/features/chat/ChatMessage";
+import { ChatWelcome } from "@/features/chat/ChatWelcome";
+import { Composer } from "@/features/chat/Composer";
+import { ConversationList, useConversations } from "@/features/chat/ConversationList";
+import type { Scope } from "@/features/chat/DocumentPicker";
+import { EvidencePanel, SourcePreview } from "@/features/chat/SourcePreview";
+import { InspectorPanel } from "@/features/inspector/InspectorPanel";
+import { useAsync } from "@/hooks/useAsync";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
+import { cn, plural } from "@/lib/utils";
+import type { Citation, Mode, RetrievalTrace } from "@/types/api";
 
 export default function Chat() {
   const { id: urlId = null } = useParams();
@@ -26,13 +23,17 @@ export default function Chat() {
   const [historyVersion, setHistoryVersion] = useState(0);
   const conversations = useConversations(historyVersion);
   const [drawer, setDrawer] = useState(false);
-  const [scope, setScope] = useState<Scope>([]);
+  const [scope, setScope] = useState<Scope>((useLocation().state as { scope?: Scope } | null)?.scope ?? []) // "Ask about this document" arrives with one;
   const [convId, setConvId] = useState<string | null>(null);
   const [turns, setTurns] = useState<Turn[]>([]);
   const [q, setQ] = useState("");
   const [mode, setMode] = useState<Mode>("hybrid_rerank");
   const [busy, setBusy] = useState(false);
-  const [cite, setCite] = useState<Citation | null>(null);
+  const [cite, setCite] = useState<{ c: Citation; siblings: Citation[] } | null>(null);
+  const wide = useMediaQuery("(min-width: 1280px)"); // room for the evidence beside the answer
+  const limits = useAsync(() => api.limits(), []);
+  const input = useRef<HTMLTextAreaElement>(null);
+  const follow = useRef(true);
   const [inspect, setInspect] = useState<RetrievalTrace | null>(null);
   const abort = useRef<AbortController | null>(null);
   const bottom = useRef<HTMLDivElement>(null);
@@ -45,7 +46,8 @@ export default function Chat() {
   const newId = () => `t${nextId.current++}`;
 
   // Block body on purpose: scrollIntoView returns a Promise in newer browsers, and React would call it as cleanup.
-  useEffect(() => { bottom.current?.scrollIntoView({ behavior: "smooth" }); }, [turns]);
+  // It follows the answer only while the reader is at the end, so scrolling up to read is not undone.
+  useEffect(() => { if (follow.current) bottom.current?.scrollIntoView({ block: "end" }); }, [turns]);
   useEffect(() => { return () => { abort.current?.abort(); }; }, []);
   // Links, Back, Forward and a refresh change the URL first. A new conversation's own id is already `shown`.
   useEffect(() => {
@@ -58,7 +60,8 @@ export default function Chat() {
     abort.current?.abort();
     abort.current = null;
     shown.current = null;
-    setBusy(false); setLoadError(null); setLoading(false); setEmpty(false); setConvId(null); setTurns([]);
+    follow.current = true;
+    setCite(null); setBusy(false); setLoadError(null); setLoading(false); setEmpty(false); setConvId(null); setTurns([]);
     return ++wanted.current;
   }
 
@@ -88,7 +91,6 @@ export default function Chat() {
   }
 
   const patchTurn = (id: string, fn: (t: Turn) => Turn) => setTurns((ts) => ts.map((t) => (t.id === id ? fn(t) : t)));
-  const running = (t: Turn) => t.status === "streaming" || t.status === "validating";
 
   function send() {
     const question = q.trim();
@@ -110,6 +112,7 @@ export default function Chat() {
   async function ask(question: string, replaces?: string) {
     wanted.current++; // a conversation still loading must not replace this turn
     const id = newId();
+    follow.current = true;
     const ctrl = new AbortController();
     abort.current = ctrl;
     // Events already in flight when the stream is aborted are dropped.
@@ -140,9 +143,22 @@ export default function Chat() {
     }
   }
 
+  const show = (c: Citation, t: Turn) => setCite({ c, siblings: t.citations });
+  function start(text: string) {
+    setQ(text);
+    requestAnimationFrame(() => { // once the text is in the field, select the first bracket so typing replaces it
+      const el = input.current, open = text.indexOf("[");
+      el?.focus();
+      if (open >= 0) el?.setSelectionRange(open, text.indexOf("]") + 1);
+    });
+  }
+  const docked = !!cite && wide;
+  const title = turns.length || urlId ? conversations.items?.find((c) => c.id === convId)?.title ?? "Conversation" : "New conversation";
+
   return (
     <div className="flex h-full">
-      <div className="hidden w-64 shrink-0 flex-col border-r border-border lg:flex">
+      <h1 className="sr-only">Research Chat</h1>
+      <div className={cn("hidden w-64 shrink-0 flex-col border-r border-border lg:flex", docked && "lg:hidden 2xl:flex")}>
         <ConversationList list={conversations} current={urlId} onNew={() => newConversation()} onDeleted={deleted} />
       </div>
       <Sheet open={drawer} onOpenChange={setDrawer} side="left" title="Conversations">
@@ -150,80 +166,32 @@ export default function Chat() {
       </Sheet>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <div className="flex items-center border-b border-border px-4 py-2 lg:hidden">
-          <Button variant="ghost" size="sm" className="-ml-2" onClick={() => setDrawer(true)}><History />Conversations</Button>
+        <div className="flex h-14 shrink-0 items-center gap-3 border-b border-border px-3 sm:px-5">
+          <Button variant="outline" size="sm" className={cn("lg:hidden", docked && "lg:inline-flex 2xl:hidden")} onClick={() => setDrawer(true)}><History />Conversations</Button>
+          <span className="min-w-0 flex-1 truncate text-sm font-medium" title={title}>{title}</span>
+          {scope.length > 0 && <span className="hidden shrink-0 text-meta text-muted-foreground sm:inline">Searching {plural(scope.length, "document")}</span>}
         </div>
-        <div className="scrollbar-thin flex-1 overflow-y-auto">
-          <div className="mx-auto max-w-3xl space-y-8 px-4 py-6 sm:px-5 sm:py-8">
+        <div className="scrollbar-thin flex-1 overflow-y-auto" onScroll={(e) => { const el = e.currentTarget; follow.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80; }}>
+          <div className="mx-auto max-w-3xl space-y-10 px-4 py-6 sm:px-5 sm:py-8">
             {loadError && (
-              <div role="alert" className="flex flex-wrap items-center gap-3 text-sm text-red-300">{loadError}
+              <ErrorNote className="flex flex-wrap items-center gap-3">{loadError}
                 {urlId && <Button variant="outline" size="sm" onClick={() => openConversation(urlId)}><RotateCw />Try again</Button>}
-              </div>
+              </ErrorNote>
             )}
             {loading && <div role="status" className="space-y-4"><span className="sr-only">Loading conversation</span><Skeleton className="ml-auto h-10 w-2/3" /><Skeleton className="h-40" /></div>}
             {empty && <p className="text-sm text-muted-foreground">No answers were saved in this conversation. Ask a question to continue it.</p>}
-            {turns.length === 0 && !loading && !empty && !loadError && (
-              <div className="pt-16 text-center">
-                <h2 className="text-xl font-semibold">Ask your documents</h2>
-                <p className="mt-2 text-sm text-muted-foreground">Every factual paragraph is cited and independently validated against the retrieved passages.</p>
-                <div className="mt-6 flex flex-wrap justify-center gap-2">
-                  {["What does error PAY-4012 mean?", "Liveness vs readiness probes?", "Why do indexes slow down writes?"].map((s) => (
-                    <button key={s} onClick={() => setQ(s)} className="rounded-full border border-border px-3 py-1.5 text-xs text-muted-foreground hover:bg-muted">{s}</button>
-                  ))}
-                </div>
-              </div>
-            )}
+            {turns.length === 0 && !loading && !empty && !loadError && <ChatWelcome noDocuments={limits.data?.documents_used === 0} onPick={start} />}
             {turns.map((t) => (
-              <div key={t.id} className="space-y-3">
-                <div className="flex justify-end"><div className="max-w-[85%] rounded-lg bg-primary/15 px-4 py-2.5 text-sm">{t.question}</div></div>
-                <div className="rounded-lg border border-border bg-card p-4 sm:p-5">
-                  <div className="mb-3 flex flex-wrap items-center gap-2">
-                    {t.status === "streaming" ? <Badge tone="primary">Generating…</Badge> : t.status !== "error" && <StatusBadge status={t.status} />}
-                    {t.mode === "extractive" && <Badge>Extractive mode · no LLM configured</Badge>}
-                    {t.validation && t.status !== "insufficient_evidence" && <Badge>coverage {(t.validation.citation_coverage * 100).toFixed(0)}% · supported {(t.validation.supported_ratio * 100).toFixed(0)}%</Badge>}
-                    <span className="ml-auto flex items-center gap-3 font-mono text-[11px] text-muted-foreground">
-                      {t.timings.retrieval_total != null && <span>retrieval {fmtMs(t.timings.retrieval_total)}</span>}
-                      {t.timings.llm_generation != null && <span>generation {fmtMs(t.timings.llm_generation)}</span>}
-                      {t.trace && <button className="flex items-center gap-1 text-primary hover:underline" onClick={() => setInspect(t.trace)}><Layers className="size-3" />Inspect</button>}
-                    </span>
-                  </div>
-                  {t.error ? <p className="text-sm text-red-300">{t.error}</p> :
-                    running(t) ? (t.answer ? <AnswerView text={t.answer} citations={t.citations} onCite={setCite} className="text-muted-foreground" />
-                      : <p className="text-[15px] text-muted-foreground">Retrieving evidence…</p>) :
-                    t.status === "stopped" ? (t.answer ? <>
-                      <AnswerView text={t.answer} citations={t.citations} onCite={setCite} className="text-muted-foreground" />
-                      <p className="mt-3 flex gap-2 text-xs text-amber-200"><AlertTriangle className="size-4 shrink-0" />Partial answer. Its citations were not validated.</p>
-                    </> : <p className="text-sm text-muted-foreground">Stopped before an answer was written.</p>) :
-                    <AnswerView text={t.answer} citations={t.citations} validation={t.validation} onCite={setCite} />}
-                  {t.warning && <div className="mt-3 flex gap-2 rounded-md border border-amber-500/30 bg-amber-500/5 p-3 text-xs text-amber-200"><AlertTriangle className="size-4 shrink-0" />{t.warning}</div>}
-                  {(t.status === "stopped" || t.status === "error") && (
-                    <Button variant="outline" size="sm" className="mt-3" disabled={busy} onClick={() => ask(t.question, t.id)}><RotateCw />Retry</Button>
-                  )}
-                  {t.status !== "streaming" && <SourceList citations={t.citations} onCite={setCite} />}
-                </div>
-              </div>
+              <ChatMessage key={t.id} turn={t} active={cite?.c ?? null} busy={busy} onCite={(c) => show(c, t)} onInspect={() => setInspect(t.trace)} onRetry={() => ask(t.question, t.id)} />
             ))}
             <div ref={bottom} />
           </div>
         </div>
-        <div className="border-t border-border p-4">
-          <div className="mx-auto mb-2 flex max-w-3xl gap-2">
-            <Select value={mode} onChange={(e) => setMode(e.target.value as Mode)} aria-label="Retrieval mode" className="shrink-0">
-              {Object.entries(STRATEGY_LABEL).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-            </Select>
-            <DocumentPicker value={scope} onChange={setScope} />
-          </div>
-          <div className="mx-auto flex max-w-3xl items-end gap-2">
-            <textarea value={q} onChange={(e) => setQ(e.target.value)} rows={1} aria-label="Question" placeholder="Ask your documents…"
-              onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } }}
-              className="max-h-40 min-h-9 flex-1 resize-none rounded-md border border-border bg-background px-3 py-2 text-base focus:outline-none md:text-sm focus:ring-2 focus:ring-primary/50" />
-            {busy ? <Button size="icon" className="size-9" variant="outline" onClick={stop} aria-label="Stop"><Square /></Button>
-              : <Button size="icon" className="size-9" onClick={send} disabled={!q.trim() || loading} aria-label="Send"><ArrowUp /></Button>}
-          </div>
-        </div>
+        <Composer input={input} value={q} onChange={setQ} mode={mode} onMode={setMode} scope={scope} onScope={setScope} busy={busy} disabled={loading} onSend={send} onStop={stop} />
       </div>
-      <SourcePreview citation={cite} onClose={() => setCite(null)} />
-      <Sheet open={!!inspect} onOpenChange={(o) => !o && setInspect(null)} title="Retrieval inspector" subtitle="Every stage that produced this answer's evidence">
+      {docked ? <EvidencePanel citation={cite.c} siblings={cite.siblings} onCite={(c) => setCite({ ...cite, c })} onClose={() => setCite(null)} />
+        : <SourcePreview citation={cite?.c ?? null} onClose={() => setCite(null)} />}
+      <Sheet wide open={!!inspect} onOpenChange={(o) => !o && setInspect(null)} title="Retrieval inspector" subtitle="Every stage that produced this answer's evidence">
         <InspectorPanel trace={inspect} />
       </Sheet>
     </div>
